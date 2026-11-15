@@ -1,0 +1,76 @@
+---
+title: "De volgende pagina achterhalen die nieuwe gebruikers bezoeken, in Google BigQuery."
+slug: "pulling-out-the-next-page-visited-by-new-users-in-google-bigquery"
+date: "2019-06-28"
+description: "De volgende pagina achterhalen die nieuwe gebruikers bezoeken, in Google BigQuery."
+originalUrl: "https://lastclick.city/pulling-out-the-next-page-visited-by-new-users-in-google-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_9.png"
+excerptLead: "Stel dat je een bepaalde landingspagina hebt"
+excerpt: "op je site en wilt weten hoe die werkt voor nieuwe gebruikers: hoe vaak ze de site na die pagina verlaten, en welke pagina's degenen die doorklikken daarna bezoeken. Je zou die data in Google Analytics kunnen zoeken; het Navigatieoverzicht lijkt daar precies voor bedoeld, en dat klopt tot op zekere hoogte."
+---
+
+<strong>Stel dat je een bepaalde landingspagina hebt </strong>op je site en wilt weten hoe die werkt voor nieuwe gebruikers: hoe vaak ze de site na die pagina verlaten, en welke pagina's degenen die doorklikken daarna bezoeken. Je zou die data in Google Analytics kunnen zoeken; het Navigatieoverzicht lijkt daar precies voor bedoeld, en dat klopt tot op zekere hoogte. Je gaat naar het Navigatieoverzicht, kiest de pagina waarover je informatie wilt, voegt het segment Nieuwe gebruikers toe, en klaar:
+
+![De volgende pagina achterhalen die nieuwe gebruikers bezoeken, in Google BigQuery](/images/last-click-city/Pulling_out_the_next_page/Navigation_summary.png)
+
+Het GA-rapport heeft echter een paar nadelen.
+
+1\) Wil je het gedrag van nieuwe gebruikers analyseren, dan ontkom je niet aan segmenten. Maar segmenten gelden maximaal drie maanden, en dat is een flinke beperking als je langere periodes wilt bekijken, bijvoorbeeld een jaar of meer.
+
+2\) Het Navigatieoverzicht werkt met de metriek paginaweergaven; je kunt het rapport niet op sessies of gebruikers baseren. Toch kan een analyse op sessieniveau relevanter zijn, omdat paginaweergaven meerdere klikken binnen één sessie (door dezelfde gebruiker) kunnen omvatten. Het aantal paginaweergaven kan dus hoger liggen dan het aantal sessies, en in de interface van Google Analytics kom je daar niet met zekerheid achter.
+
+3\) Je kunt niet eenvoudig een secundaire dimensie aan het rapport toevoegen. Daardoor is het relatief lastig om de data op te splitsen als dat nodig is.
+
+Laten we nu kijken hoe je de volgende bezochte pagina via BigQuery eruit haalt.
+
+<strong>Update 5 juli 2020</strong>: in het voorbeeld hieronder wordt Standard SQL gebruikt. Heb je de implementatie in Legacy SQL nodig, dan vind je die [hier.](https://github.com/prokashev/bigquery-sql/blob/master/next_visited_page_legacy_sql.sql)
+
+```sql
+SELECT
+    t.page_path,
+    t.second_page_path,
+    count(sessionId) AS total_sessions
+FROM (SELECT
+    CONCAT(fullvisitorID, "-", visitId) AS sessionId,
+    hits.hitNumber,
+    visitNumber,
+    hits.page.pagePath AS page_path,
+    LEAD(hits.page.pagePath) OVER (PARTITION BY fullVisitorId, visitStartTime ORDER BY hits.hitNumber) AS second_page_path
+FROM
+    `pro-tracker-id.ga_sessions_*`,
+        UNNEST(hits) AS hits
+    WHERE
+    _TABLE_SUFFIX BETWEEN "20190101" AND "20190601"
+AND
+    hits.type="PAGE" AND
+    visitNumber = 1) t
+WHERE
+    hitNumber=1 AND page_path = "/page/"
+GROUP BY
+    t.page_path,
+    t.second_page_path
+ORDER BY
+    total_sessions DESC
+```
+
+Een korte toelichting op de query.
+
+1\) Allereerst maken we in de subquery een Session ID aan, een combinatie van de attributen fullVisitorId en visitStartTime: `CONCAT(fullvisitorID, "-", visitId) AS sessionId`. Dat veld gebruiken we later om het aantal sessies per volgende bezochte pagina te berekenen.
+
+2\) Het volgende belangrijke onderdeel is de functie LEAD, waarmee we het veld second_page_path maken. LEAD is een krachtige vensterfunctie die de waarde van de volgende regel ten opzichte van de huidige teruggeeft. Bij elke vensterfunctie hoort de expressie OVER, die met drie optionele onderdelen gecombineerd kan worden.
+
+<strong>PARTITION BY </strong>– bepaalt op welk attribuut de data worden opgedeeld. In ons geval gebruiken we fullVisitorId en visitStartTime.
+
+<strong>ORDER BY </strong>– bepaalt de volgorde van de rijen binnen de subset. In het voorbeeld hierboven sorteren we op het veld hits.hitNumber.
+
+<strong>WINDOW FRAME </strong>– bepaalt welke groep rijen wordt verwerkt. In onze subquery gebruiken we dat niet.
+
+3\) Let op de voorwaarde `WHERE … visitNumber = 1`. Daarmee analyseren we alleen de nieuwe gebruikers.
+
+4\) In de bovenliggende query selecteren we alleen de sessies waarin het bezoek aan die pagina de eerste hit was, zodat we enkel de gevallen meenemen waarin de gebruiker via die pagina de site binnenkwam (`hitNumber=1`).
+
+5\) Tot slot tellen we in diezelfde bovenliggende query het aantal sessies.
+
+![Resultaat van de query over de volgende pagina](/images/last-click-city/Pulling_out_the_next_page/result.png)
+
+Bedankt voor je aandacht, en gebruik de query hierboven gerust zelf!

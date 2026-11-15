@@ -1,0 +1,38 @@
+---
+title: "Campagne-time-out: een Google Analytics-instelling die ertoe doet"
+slug: "campaign-timeout-ga-setting-that-matters"
+date: "2019-08-16"
+description: "Campagne-time-out: een Google Analytics-instelling die ertoe doet. Hoe deze instelling je conversiedata kan beïnvloeden."
+originalUrl: "https://lastclick.city/campaign-timeout-ga-setting-that-matters.html"
+thumbnail: "/images/last-click-city/For_index_page_11.png"
+excerptLead: "Google Analytics implementeren bestaat meestal uit een paar stappen,"
+excerpt: "zoals de tag testen, de instellingen in het beheerpaneel configureren en alle benodigde rechten en integraties regelen. Het is vrij makkelijk – zeker als GA nieuw voor je is – om daarbij iets belangrijks over het hoofd te zien."
+---
+
+<strong>Google Analytics implementeren bestaat meestal uit een paar stappen, </strong> zoals de tag testen, de instellingen in het beheerpaneel configureren en alle benodigde rechten en integraties regelen. Het is vrij makkelijk – zeker als GA nieuw voor je is – om daarbij iets belangrijks over het hoofd te zien dat invloed heeft op hoe je data worden weergegeven. Een van die kleine maar zeer betekenisvolle dingen is de instelling voor de campagne-time-out.
+
+Je vindt die instelling via het beheerpaneel van Google Analytics -> Trackinginfo (op property-niveau) -> Sessie-instellingen -> Campagne-time-out.
+
+![Campagne-time-out in het beheerpaneel van GA](/images/last-click-city/Campaign_timeout/Google_Analytics_Admin_panel.png)
+
+Hoe lang een sessie en een campagne duren, hangt af van je site en je bedrijf. De campagne-time-out kan niet langer zijn dan twee jaar. Maar wat betekent dat precies?
+
+Neem dit voorbeeld. De campagne-time-out staat op zes maanden (overigens de standaardwaarde). Iemand kwam via een bepaalde campagne op je site en liet zich daarna vier maanden lang niet zien. Daarna bezocht die gebruiker je site opnieuw via een directe link en deed uiteindelijk een aankoop. Omdat de campagne-time-out op zes maanden staat, zie je in alle rapporten behalve die uit de sectie Multi-channel trechters dat deze aankoop aan de campagne wordt toegeschreven.
+
+![Campagne-time-out. Invloed op de attributie.](/images/last-click-city/Campaign_timeout/Scheme.png)
+
+\* in rapporten buiten MCF
+
+Dit soort gevallen verklaart meestal waarom je aankopen toegeschreven ziet aan campagnes die allang gestopt zijn en geen nieuwe bezoekers meer opleveren. Kijk bijvoorbeeld naar deze schermafbeelding.
+
+![Geen klikken maar wel aankopen.](/images/last-click-city/Campaign_timeout/No_clicks_but_purchases.png)
+
+Het aantal klikken is nul, maar er waren sessies en aankopen. Die aankopen zien we door de instelling voor de campagne-time-out.
+
+De campagne-time-out kan niet langer zijn dan twee jaar, want precies zo lang [leeft een ga-cookie](https://developers.google.com/analytics/devguides/collection/analyticsjs/cookie-usage) (waarmee gebruikers worden onderscheiden). Een aankoop wordt door de campagne-time-out dus alleen aan een bepaalde campagne toegeschreven zolang de cookie blijft bestaan.
+
+Nog iets belangrijks om te onthouden: aankopen die na drie maanden plaatsvinden zie je niet terug in het rapport Conversies met assistentie. De maximale terugkijkperiode in elk MCF-rapport (ook dat met conversies met assistentie) is 90 dagen. Daardoor kun je in de standaardrapporten soms een aankoop zien die vier maanden na de campagneklik gebeurde, terwijl je die in de MCF-rapporten nergens terugvindt. Dat oogt vreemd, maar zo werken de rapporten van Google Analytics nu eenmaal.
+
+De hamvraag is: welke waarde voor de campagne-time-out kun je het beste gebruiken? Eén antwoord is er niet. Het hangt helemaal af van je bedrijf. Is je aankoopcyclus kort – je verkoopt bijvoorbeeld pizza's via internet – dan is het logisch de campagne-time-out op een minimum te zetten, misschien zelfs korter dan een dag. Maar is je aankoopcyclus echt lang, met een uitgebreide proefperiode en een aankoopbeslissing die maanden rijpt, dan is het logisch om er het bijbehorende aantal maanden van te maken.
+
+Heb je vragen, stel ze gerust in de reacties. Bedankt voor je aandacht!

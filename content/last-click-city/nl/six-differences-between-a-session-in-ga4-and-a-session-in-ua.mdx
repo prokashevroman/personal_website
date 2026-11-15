@@ -1,0 +1,64 @@
+---
+title: "Zes verschillen tussen een sessie in GA4 en een sessie in UA."
+slug: "six-differences-between-a-session-in-ga4-and-a-session-in-ua"
+date: "2022-04-18"
+description: "Alle redenen waarom een sessie in Google Analytics opnieuw begint."
+originalUrl: "https://lastclick.city/six-differences-between-a-session-in-ga4-and-a-session-in-ua.html"
+thumbnail: "/images/last-click-city/For_index_page_39.png"
+excerptLead: "De sessie is altijd een van de hoekstenen van Google Analytics geweest,"
+excerpt: "en hoewel het ook in GA4 een van de kernbegrippen blijft, is de sessie wel veranderd. We bekijken die veranderingen van dichtbij, zodat je de metrieken van GA4 beter begrijpt. Daarna kun je ze gebruiken om de prestaties van je site en apps effectiever te beoordelen."
+---
+
+<strong>De sessie is altijd een van de hoekstenen van Google Analytics geweest,</strong> en hoewel het ook in GA4 een van de kernbegrippen blijft, is de sessie wel veranderd. We bekijken die veranderingen van dichtbij, zodat je de metrieken van GA4 beter begrijpt. Daarna kun je ze gebruiken om de prestaties van je site en apps effectiever te beoordelen.
+
+<strong>Hoe sessies in UA en GA4 gedefinieerd worden.</strong>
+
+Laten we eerst de definities van Google uit de [officiële documentatie](https://support.google.com/analytics/answer/2731565#zippy=%2Cin-this-article) bekijken. In UA is een sessie dit:
+
+> Een sessie is een groep interacties van een gebruiker met je website die binnen een bepaald tijdsbestek plaatsvinden. Eén sessie kan bijvoorbeeld meerdere paginaweergaven, events, sociale interacties en e-commercetransacties bevatten.
+
+In GA4 is de [definitie](https://support.google.com/analytics/answer/9964640?hl=en#sessions&zippy=%2Cin-this-article) niet veranderd. Een sessie is nog steeds:
+
+> een groep interacties van een gebruiker met je website die binnen een bepaald tijdsbestek plaatsvinden.
+
+Wat wél flink veranderd is, is de manier waarop sessies worden berekend.
+
+<strong>1. Sessies in GA4 zijn in wezen events.</strong>
+
+Zoals gezegd spelen events in GA4 een veel belangrijkere rol dan in UA, en <strong>het aantal sessies hangt aan de events</strong>. Elke sessie in GA4 begint met een van de automatisch verzamelde events: `session_start`. De duur van een sessie wordt bepaald door de tijd tussen het eerste en het laatste event in die sessie.
+
+<strong>2. De parameter `ga_session_id` is niet uniek per gebruiker.</strong>
+
+![Sessie-ID in GA4](/images/last-click-city/Sessions_in_GA_and_UA/ga_session_id.png)
+
+Net als elk ander GA4-event heeft `session_start` meerdere parameters die in een herhaald record zijn opgeslagen. `ga_session_id` is er daar een van. Anders dan in UA (met een unieke sessie-identificatie genaamd `visitID`) is `ga_session_id` in GA4 niet echt uniek. Het is namelijk een timestamp en kan dus voor veel bezoekers hetzelfde zijn (hoeveel hangt af van het verkeersvolume).
+
+Om unieke sessies te tellen in de BigQuery-export van GA4 moet je `ga_session_id` dus combineren met `user_pseudo_id`, zo:
+
+`concat(user_pseudo_id, (select value.int_value from unnest(event_params) where key =‘ga_session_id’)) as session_id`
+
+<strong>3. Sessies in GA4 kennen de beperkingen van UA niet.</strong>
+
+Een sessie begint nu niet meer automatisch opnieuw als de campagne of verkeersbron verandert. Dat leidt tot een <strong>nogal curieus verschijnsel: één sessie met meerdere verkeersbronnen.</strong>
+
+Nog iets belangrijks: in GA4 begint een sessie niet opnieuw om middernacht. Zoals gezegd hangt het aantal sessies aan de `session_start`-events. Combineer je die twee feiten, dan krijg je sessies waarin het event `session_start` ontbreekt. Dat gebeurt bijvoorbeeld als een gebruiker je site laat op de avond bezoekt, 's nachts doorklikt (na 00:00 uur) en jij de data pas op de tweede dag van die activiteit voor analyse ophaalt. In dat geval valt `session_start` op de vorige dag (de dag vóór de geanalyseerde).
+
+<strong>4. Het bouncepercentage verdwijnt in GA4. Sessies met betrokkenheid komen ervoor in de plaats.</strong>
+
+GA4 verloor een metriek die iedereen kende: het bouncepercentage. Google stelt nu een gloednieuwe indicator voor: sessies met betrokkenheid.
+
+> Sessies met betrokkenheid: het aantal sessies dat 10 seconden of langer duurde, of 1 of meer conversie-events had, of 2 of meer pagina- of schermweergaven.
+
+![Sessies met betrokkenheid](/images/last-click-city/Sessions_in_GA_and_UA/engaged_sessions.png)
+
+De metriek sessies met betrokkenheid is beschikbaar in alle belangrijke rapporten: acquisitie, gebruikers, verkeer, enzovoort. Belangrijk om te weten: de tijdsgrens voor een sessie met betrokkenheid is aanpasbaar.
+
+![Sessie-time-out aanpassen in GA4](/images/last-click-city/Sessions_in_GA_and_UA/adjust_session_timeout.png)
+
+<strong>5. Sessies zonder paginaweergaven.</strong>
+
+GA4 gebruikt een automatisch geconfigureerd event, `page_view` (dat afgaat telkens als de pagina laadt of als de actieve site de geschiedenisstatus van de browser wijzigt). Dit scenario is zo voor te stellen: een gebruiker bezoekt een site, wordt afgeleid of schakelt over op iets anders, keert terug en gaat verder met de content. In dat geval kan die gebruiker een sessie hebben zonder `page_view`-event, maar met wel een of ander betrokkenheidsevent (een scroll bijvoorbeeld).
+
+<strong>6. Geen aangepaste dimensies met sessiebereik.</strong>
+
+In UA bestonden aangepaste dimensies met sessiebereik; in GA4 niet meer. Je kunt je aangepaste dimensies nu instellen op eventbereik of gebruikersbereik. Heb je het equivalent van een dimensie met sessiebereik nodig, overweeg dan om bij elk event tijdens de sessie extra parameters mee te sturen.

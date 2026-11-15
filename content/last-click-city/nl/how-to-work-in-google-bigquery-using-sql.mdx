@@ -1,0 +1,686 @@
+---
+title: "Werken in Google BigQuery met SQL."
+slug: "how-to-work-in-google-bigquery-using-sql"
+date: "2020-03-26"
+description: "Werken in Google BigQuery met SQL. Een eenvoudige handleiding om met Google BigQuery te beginnen"
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/how-to-work-in-google-bigquery-using-sql.html"
+thumbnail: "/images/last-click-city/For_index_page_18.png"
+excerptLead: "Misschien is dit je eerste kennismaking met SQL en BigQuery."
+excerpt: "Zo ja, mooi; en zo nee, dan hopen we dat onze gids heldere uitleg geeft en je helpt het beter te begrijpen. Het doel is je zo snel mogelijk vertrouwd te maken met SQL en BigQuery, zodat je aan het eind eenvoudige query’s kunt schrijven."
+---
+
+## Inhoudsopgave
+
+- [Inleiding](#introduction)
+- [Wat is Google BigQuery?](#what-is-google-bigquery)
+  - [Terminologie](#terminology)
+- [Query’s](#queries)
+  - [Wat gebeurt er in de tabel?](#what-is-going-on-in-the-table)
+- [SELECT](#select)
+  - [De basis](#basics)
+  - [Twee tabellen bevragen](#querying-two-tables)
+- [FROM](#from)
+- [WHERE](#where)
+  - [Eenvoudige voorwaarden](#simple-conditions)
+  - [Complexere voorwaarden](#more-complex-conditions)
+- [AND / OR](#and-or)
+  - [Steeds meer voorwaarden](#more-and-more-conditions)
+- [GROUP BY](#group-by)
+  - [Datatypen in de kolom: STRING / INTEGER / BOOLEAN / TIMESTAMP](#data-types-in-the-column-string-integer-boolean-timestamp)
+- [TIMESTAMP EN DATE](#timestamp-and-date)
+- [VERT.ZOEKEN 2.0 of tabellen samenvoegen: LEFT-JOIN EACH / RIGHT-JOIN EACH](#vlookup-2-0-or-joined-tables-left-join-each-right-join-each)
+- [CASE WHEN... THEN... END](#case-when-then-end)
+- [SUBQUERY’S, WITH, PARSEN, SUBSTRING, TWEE KOLOMMEN SAMENVOEGEN](#subqueries-with-parsing-substring-merging-two-columns-in-one)
+  - [SUBSTR](#substr)
+  - [Kolommen parsen](#column-parsing)
+  - [Kolommen samenvoegen](#merge-columns)
+  - [Laat SQL rekenen in plaats van jou: analytische functies](#make-sql-do-the-calculations-instead-of-you-analytical-functions)
+
+<h2 id="introduction">Inleiding</h2>
+
+<strong>Hallo! Misschien is dit je eerste kennismaking met SQL en BigQuery. </strong>Zo ja, mooi; en zo nee, dan hopen we dat onze gids heldere uitleg geeft en je helpt het beter te begrijpen. Het doel is je zo snel mogelijk vertrouwd te maken met SQL en BigQuery, zodat je aan het eind eenvoudige query’s kunt schrijven. Met oefening kun je daarna ook moeilijke en complexe analyses aan.
+
+We raden je sterk aan de query’s uit deze gids zelf te schrijven en te draaien, want al doende leer je het pas echt. Succes!
+
+P.S. Stuur ons gerust opbouwende feedback. We willen deze gids zo goed mogelijk maken.
+
+<h2 id="what-is-google-bigquery">Wat is Google BigQuery?</h2>
+
+[Google BigQuery](https://console.cloud.google.com/bigquery) is een datawarehouse in de cloud waarin je verzamelingen data uit andere databases als SalesForce en data uit Google Ads en dergelijke kunt samenbrengen, via <em>datasets</em> en <em>tabellen</em> van BigQuery.
+
+<p id="terminology"><strong>Terminologie</strong></p>
+
+- Een "project" is simpelweg een verzameling datasets en maak je aan via Google Cloud Platform. Moet je data vanuit je dienst naar BigQuery sturen, dan kan dat met de inloggegevens en de API van het project.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/BigQuery-project.png)
+
+- De "dataset" is een verzameling tabellen, als een map met bestanden.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/project-dataset-table.png)
+
+- "Tabel": presenteert data in kolommen en rijen. Je kunt die bevragen, bewerken en er specifieke gegevens uit halen.
+
+- "Weergave": een virtuele tabel. Je kunt het bijna zien als een opgeslagen query die je bij uitvoering de echte tabel teruggeeft.
+
+Er stroomt heel wat data naar BigQuery vanuit de verschillende diensten die ermee zijn gekoppeld. Stel dat je bedrijf in e-commerce zit. Je hebt een website en een CRM: dat zijn al twee diensten die je aan BQ kunt koppelen. BQ kan zijn data op zijn beurt doorsturen naar platformen als Google Data Studio of Tableau en naar datavisualisatietools.
+
+Samenvattend:
+
+1\. BigQuery bestaat uit projecten (data uit diensten).
+
+2\. Projecten bestaan uit datasets.
+
+3\. Datasets bestaan uit tabellen en weergaven (query’s).
+
+4\. Tabellen bestaan uit rijen en kolommen (een tweedimensionale array).
+
+<h2 id="queries">Query’s</h2>
+
+<p id="what-is-going-on-in-the-table"><strong>Wat gebeurt er in de tabel?</strong></p>
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/bigquery-table-schema.png)
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/bigquery-table-details.png)
+
+Het "schema" geeft je inzicht in de kolommen en het datatype van elke kolom. De meest voorkomende typen zijn:
+
+- STRING – staat voor tekst;
+- INTEGER – hele getallen;
+- BOOLEAN – het type met een van twee mogelijke waarden (1 en 0), waarbij 1 = TRUE en 0 = FALSE;
+- DATA – slaat alleen de datum op, zonder de tijd;
+- TIMESTAMP – wordt gebruikt om data met zowel datum als tijd op te slaan;
+- FLOAT – slaat getallen met een decimaal deel op, zoals 3,14. Let op: die waarde is niet exact; 3,14 is bijvoorbeeld een bekend patroon (pi), maar pi zelf heeft oneindig veel cijfers achter de komma. Gebruik dit type om aan te geven dat een getal niet heel is;
+- NUMERIC – slaat getallen ook op als INTEGER of FLOAT, maar wanneer precisie gegarandeerd moet zijn.
+
+De sectie "Details" bevat informatie over de tabel zelf:
+
+- Table ID – het pad (adres) van de tabel
+- Grootte van de tabel
+- Aantal rijen
+- Aanmaakmoment
+- Laatst gewijzigd
+- Vervaldatum – de datum waarop de tabel wordt verwijderd (meestal ingesteld op "Never" = "niet verwijderen")
+- Datalocatie – de regio waar je je data wilt opslaan (EU of VS). Denk hierbij aan wat de AVG voorschrijft.
+
+<h2 id="select">SELECT</h2>
+
+<p id="basics"><strong>De basis</strong></p>
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/select-basics.png)
+
+De "syntaxis" is eenvoudig en beschrijft hoe je de resultaten wilt zien: waarvandaan, met welke voorwaarden, hoe je je data weergeeft en hoeveel. De machine voert de syntaxis in deze volgorde uit:
+
+SELECT:
+ 1. FROM
+ 2. WHERE
+ 3. GROUP BY
+ 4. HAVING
+ 5. SELECT
+ 6. ORDER BY
+
+Zoals je ziet komt die volgorde niet overeen met die van de query die je in de interface schrijft. Dat is zo gedaan om de query leesbaarder en beter onderhoudbaar te maken. Onthoud gewoon dat de machine hem net even anders uitvoert.
+
+De syntaxis van alle SQL-dialecten heeft vrijwel dezelfde structuur.
+
+<p id="querying-two-tables"><strong>Twee tabellen bevragen</strong></p>
+
+Hebben twee tabellen hetzelfde schema en dezelfde datatypen in de kolommen, dan kun je ze tegelijk bevragen. Het resultaat is de data uit elke tabel, achter elkaar gezet: eerst die uit tabel 1, daarna die uit tabel 2.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/Querying-two-tables.png)
+
+<h2 id="from">FROM</h2>
+
+Wil je iets ophalen, dan heb je het adres of pad nodig waar het staat, en dat pad is zo opgebouwd: project.dataset.tabel.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/from-structure.png)
+
+Soms bevat een tabel geneste tabellen, of is hij gepartitioneerd op datum, op timestamp of iets anders. Dat zijn de gebruikelijke uitkomsten van datastromen in BigQuery.
+
+1\. Tabel met geneste tabellen: het project "bigquery-public-data" met de dataset "samples" heeft bijvoorbeeld de tabel "Shakespeare", die tabellen kan bevatten als "publication15980101" en "sample15980201", waarbij 1598 het jaartal is.
+
+Gebruik je Standard SQL (en we raden sterk aan alleen dat dialect in BigQuery te gebruiken), dan moet je er met wildcards in WHERE op bevragen, zo:
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare.publication*`
+WHERE
+  _TABLE_SUFFIX BETWEEN ‘15980101’ AND ‘16000101’
+```
+
+Het resultaat zijn alle kolommen met data uit alle publicaties van Shakespeare tussen 1598 en 1600.
+
+2\. Gepartitioneerde tabel: net als de vorige, maar dan één tabel die is opgedeeld in segmenten met alle data en met pseudokolommen in het schema, bijvoorbeeld _PARTITIONTIME of _PARTITIONDATE, afhankelijk van de manier van opdelen. Laten we zeggen dat hij op datum is gepartitioneerd.
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  _PARTITIONTIME BETWEEN '1598-01-01' AND '1600-01-01'
+```
+
+<h2 id="where">WHERE</h2>
+
+"WHERE" is de belangrijkste operator om een tabel met precies de data die je nodig hebt over te houden. Zonder WHERE krijg je óf dezelfde tabel die je bevroeg, óf alle data uit de kolommen die je in SELECT koos.
+
+Voorwaarden opstellen is niet moeilijk. Schrijf gewoon de "kolom" en de waarde of waarden die je daarin wilt zien.
+
+<p id="simple-conditions"><strong>Eenvoudige voorwaarden</strong></p>
+
+Eenvoudige voorwaarden zijn de exacte waarde die je uit de tabel wilt vissen.
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'LVII'
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/simple-query-results.png)
+
+<p id="more-complex-conditions"><strong>Complexere voorwaarden</strong></p>
+
+WHERE is dol op het commando BETWEEN. Dat is heel handig als je bijvoorbeeld alleen woorden wilt tonen met een word_count groter dan twee maar kleiner dan vier. In andere gevallen gaat het om data tussen datums en timestamps en dergelijke.
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word_count BETWEEN 2 AND 3
+```
+
+<h2 id="and-or">AND / OR</h2>
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'meet' OR word = 'affords'
+```
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'meet' AND corpus = 'sonnets'
+```
+
+"OR" vist alle data op die de ene óf de andere waarde hebben. Hier zijn dat alleen de rijen waarin de kolom "word" ofwel "meet" ofwel "affords" bevat.
+
+"AND" neemt alleen data mee die beide records in één rij hebben. Hier zijn dat alleen de rijen waarin de kolom "word" uitsluitend "meet" bevat en tegelijk de kolom "corpus" uitsluitend "sonnets". Probeer het zelf!
+
+<p id="more-and-more-conditions"><strong>Steeds meer voorwaarden</strong></p>
+
+Je kunt heel veel voorwaarden in WHERE combineren, maar onthoud dat het leesbaar moet blijven voor jezelf en voor anderen. Gebruik haakjes.
+
+```sql
+SELECT
+  *
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'meet'
+  AND (corpus_date=1590 OR corpus_date=1594)
+  AND NOT corpus IN ('sonnets', '1kinghenryvi', 'comedyoferrors')
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/more-conditions-results.png)
+
+Onthoud: krijg je een nulresultaat dat vreemd aanvoelt, controleer dan de WHERE-voorwaarde.
+
+<h2 id="group-by">GROUP BY</h2>
+
+Dit is wat ons betreft een van de lastigst uit te leggen functies. Ten eerste gebruik je hem bij aggregatiefuncties, en ten tweede groepeert hij data. Laten we SUM loslaten op de word_count van het woord "QUEEN" om te zien hoe vaak dat woord in totaal in de poëzie van Shakespeare voorkomt.
+
+```sql
+SELECT
+  word,
+  word_count,
+  corpus,
+  corpus_date,
+  SUM(word_count) AS sum_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'QUEEN'
+GROUP BY
+  word,
+  word_count,
+  corpus,
+  corpus_date
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results.png)
+
+Probeer het en zie dat er niets verandert. Waarom? Omdat elke rij uniek is en na GROUP BY dus allemaal apart gegroepeerd worden: elke rij is een eigen unieke groep. Groeperen op QUEEN geeft daarom word_count = 76, corpus = 2kinghenryvi, corpus_date = 1590 en dus sum_word_count = 76.
+
+Maar wat als we in de SELECT word en corpus_date kiezen?
+
+```sql
+SELECT
+  word,
+  corpus_date,
+  SUM(word_count) AS sum_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'QUEEN'
+GROUP BY
+  word,
+  corpus_date
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results-2.png)
+
+Kijk naar corpus_date = 1590. Sum_word_count = 150. Kijk nu naar de eerste twee rijen in het resultaat daarvoor:
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results-3.png)
+
+76 + 74 = 150
+
+Maar alles valt in duigen zodra we word_count aan de kolommen van de query toevoegen:
+
+```sql
+SELECT
+  word,
+  word_count,
+  corpus_date,
+  SUM(word_count) AS sum_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'QUEEN'
+GROUP BY
+  word,
+  word_count,
+  corpus_date
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results-4.png)
+
+Kijk goed: rij 1 en 2 zijn uniek door de verschillende waarden in de kolom word_count, dus er valt tussen die rijen niets op te tellen, en daarom werkt onze aggregatie niet zoals we willen. Om te kunnen aggregeren moet je dus nagaan of er herhaalde data zitten in de kolommen waarop je wilt groeperen. Bevat een daarvan vooral unieke waarden, dan heeft je aggregatie geen zin. In ons geval hebben we dus alleen de kolom "word" nodig:
+
+```sql
+SELECT
+  word,
+  SUM(word_count) AS sum_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'QUEEN'
+GROUP BY
+  word
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results-5.png)
+
+Nog een situatie (al komt die weinig voor): we kunnen GROUP BY weglaten en simpelweg de kolom "word" schrappen.
+
+```sql
+SELECT
+  SUM(word_count) AS sum_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = 'QUEEN'
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/group-by-results-6.png)
+
+<p id="data-types-in-the-column-string-integer-boolean-timestamp"><strong>Datatypen in de kolom: STRING / INTEGER / BOOLEAN / TIMESTAMP</strong></p>
+
+1\. STRING: tekstdata (die in de query tussen aanhalingstekens moeten)
+ 2. INTEGER: hele getallen (zonder aanhalingstekens bevragen)
+ 3. BOOLEAN: TRUE / FALSE of 1 / 0 (zonder aanhalingstekens bevragen)
+ 4. TIMESTAMP: datatype datum + tijd (geschreven als TIMESTAMP)(‘2017-07-23’)
+
+Om het datatype van een kolom te wijzigen gebruik je de functies CAST of SAFE_CAST in de SELECT:
+
+```sql
+SELECT
+  CAST(word_count AS STRING) AS word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+```
+
+Nu heeft de kolom "word_count" het type STRING in plaats van INTEGER.
+
+<h2 id="timestamp-and-date">TIMESTAMP EN DATE</h2>
+
+1\. "TIMESTAMP": slaat datum en tijd op
+ 2. "DATE": slaat alleen de datum op
+
+Er zijn tal van methoden om met deze formaten te werken; die vind je in de officiële documentatie. De meeste gaan simpelweg over het omzetten van het ene datumformaat naar het andere.
+
+We willen stilstaan bij het geval waarin je een datumkolom wilt. Dan kun je het beste TIMESTAMP met uren, minuten, seconden en zelfs milliseconden gebruiken, of het type INTEGER, dat de UNIX-datum (UNIX Epoch) opslaat. Voor 1 januari 2018 is dat bijvoorbeeld <strong>1514764801</strong>. Wat betekent dat getal? Het aantal seconden dat is verstreken sinds 1 januari 1970. Zie je zo’n getal maar met drie cijfers meer (bijvoorbeeld 1514764801
+
+<em>000</em>), it is the same but in milliseconds!
+
+Waarom heeft dat de voorkeur? Omdat je bij datastromen van je site hits of events per seconde kunt hebben, maar als je die als Jaar-Maand-Dag opslaat, weet je niet of die ene hit van 2018-01-01 de eerste van die dag was, de laatste of een ergens tussenin.
+
+Een handig hulpmiddel om het omrekenen van seconden naar datum (en omgekeerd) te testen is [epochconverter.com](https://www.epochconverter.com/).
+
+1 januari 2018 in seconden:
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/january-1-seconds.png)
+
+1 januari 2018 in milliseconden:
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/january-1-milliseconds.png)
+
+<h2 id="vlookup-2-0-or-joined-tables-left-join-each-right-join-each">VERT.ZOEKEN 2.0 of tabellen samenvoegen: LEFT-JOIN EACH / RIGHT-JOIN EACH</h2>
+
+"VERT.ZOEKEN" in Excel is prima, maar moet je twee tabellen van elk 700.000 rijen samenvoegen, dan ben je een paar uur bezig. Met JOIN in SQL duurt dat ongeveer vijf minuten.
+
+"JOIN" voegt twee tabellen samen tot één via een gemeenschappelijke kolom. (We hebben het hier over de data in de tabel, niet over de kolomnamen.) Dat kan een LEFT, RIGHT, CROSS of INNER JOIN zijn. Bij een LEFT JOIN voeg je alles samen wat in het linkerdeel van de tabel staat.
+
+Als voorbeeld gebruiken we andere publieke data, namelijk die van het deelfietssysteem van San Francisco. De ene tabel heeft het station-id en het aantal beschikbare fietsen. De tweede heeft de publieke naam en ook het station-id. We willen een tabel met het station-id, de publieke naam en het aantal beschikbare fietsen.
+
+Onthoud:
+
+1\. De tabellen moeten kolommen met identieke data hebben. (In het voorbeeld hieronder is station_id in beide tabellen station_id.)
+ 2. De kolommen moeten hetzelfde datatype hebben.
+
+```sql
+SELECT
+  t1.station_id,
+  t2.name,
+  t1.num_bikes_available
+FROM
+ (SELECT
+  station_id,
+  num_bikes_available
+FROM
+   --HERE WE DEFINED WHICH TABLE WILL BE ON THE LEFT
+   --ADD ALIAS T1 TO MAKE MANUPULATION WITH TABLE'S COLUMNS EASIER.
+  `bigquery-public-data.san_francisco_bikeshare.bikeshare_station_status`) AS t1
+LEFT JOIN
+ (SELECT
+  station_id,
+  name
+FROM
+   --HERE WE DEFINED WHICH TABLE WILL BE ON THE RIGHT
+   --ADD ALIAS T2 TO MAKE MANUPULATION WITH TABLE'S COLUMNS EASIER.
+  `bigquery-public-data.san_francisco_bikeshare.bikeshare_station_info`) AS t2
+   --COLUMNS, THAT HAVE IDENTICAL DATA. SOMETIMES, THEY MAY HAVE DIFFERENT NAMES, BUT ONLY DATA WITHIN MATTERS!
+ON t1.station_id = t2.station_id
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/join-results.png)
+
+<h2 id="case-when-then-end">CASE WHEN... THEN... END</h2>
+
+CASE is een soort toverkunst onder de functies van SQL, en er zijn twee varianten. We bekijken de eerste:
+
+```sql
+SELECT
+  is_male,
+FROM
+  `bigquery-public-data.samples.natality`
+LIMIT 100
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/case-results.png)
+
+Mooi, maar we willen "Yes" of "No" in plaats van "true" en "false".
+
+```sql
+SELECT
+CASE
+  WHEN is_male = TRUE THEN 'Yes'
+  WHEN is_male = FALSE THEN 'No'
+END
+  AS is_male,
+FROM
+  `bigquery-public-data.samples.natality`
+LIMIT
+  100
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/case-results-2.png)
+
+Variant 2
+
+Prima, maar nu vragen ze ons om aparte kolommen voor "Male" en "Female". We weten niet waarom, maar vooruit, we doen het.
+
+```sql
+SELECT
+CASE
+  WHEN is_male = TRUE THEN 1 ELSE 0
+END AS
+  Male,
+CASE
+  WHEN is_male = FALSE THEN 1 ELSE 0
+END AS
+  Female,
+FROM
+  `bigquery-public-data.samples.natality`
+LIMIT
+  100
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/case-results-3.png)
+
+<h2 id="subqueries-with-parsing-substring-merging-two-columns-in-one">SUBQUERY’S, WITH, PARSEN, SUBSTRING, TWEE KOLOMMEN SAMENVOEGEN</h2>
+
+SUBQUERY’S EN DE "WITH"-INSTRUCTIE zijn nog zo’n toverkunst van SQL. Onthoud: elke query maakt simpelweg weer een NIEUWE tabel, die we op onze beurt kunnen bevragen.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/shakespeare.png)
+
+Deze tabel heeft vier kolommen: word, word_count, corpus en corpus_date. Hier pakken we alleen "word":
+
+```sql
+SELECT
+  word
+FROM
+  `bigquery-public-data.samples.shakespeare`
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/word-results.png)
+
+We mogen die vrij bevragen. Laten we het totale aantal woorden tellen.
+
+```sql
+SELECT
+  COUNT(word) AS total_number_of_words
+FROM (
+  SELECT
+    word
+  FROM
+    `bigquery-public-data.samples.shakespeare`)
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/word-results-2.png)
+
+Let op: we bevragen deze tabel net als elke andere met SELECT FROM, en we kunnen het resultaat opnieuw als subquery gebruiken. Stel dat we 100.500 bij total_number_of_words willen optellen en dat "madness" willen noemen.
+
+```sql
+SELECT
+  total_number_of_words + 100500 AS madness
+FROM (
+  SELECT
+    COUNT(word) AS total_number_of_words
+  FROM (
+    SELECT
+      word
+    FROM
+      `bigquery-public-data.samples.shakespeare`))
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/word-results-3.png)
+
+De query ziet er getrapt uit. Ooit moet je zo’n query misschien debuggen, maar dan met veel meer subquery’s, dus ons advies: lees hem vanuit de kern. In ons geval is dat SELECT word FROM `bigquery-public-data.samples.shakespeare'.
+
+Subquery’s kun je ook in SELECT en WHERE gebruiken. In ons voorbeeld kregen we een tabel van 1 x 1 die zelf gelijk is aan de waarde 265.156, en die je als voorwaarde in WHERE kunt gebruiken, zo:
+
+```sql
+SELECT
+…
+FROM
+…
+WHERE
+Expression > (SELECT
+  total_number_of_words + 100500 AS madness
+FROM (
+  SELECT
+    COUNT(word) AS total_number_of_words
+  FROM (
+    SELECT
+      word
+    FROM
+      `bigquery-public-data.samples.shakespeare`)))
+```
+
+Nog een tip: vermijd zulke getrapte query’s liever helemaal, want zoals je ziet lezen ze slecht. Gebruik in plaats daarvan de WITH-instructie. Die doet in wezen hetzelfde maar is veel leesbaarder:
+
+```sql
+WITH
+  Core AS (
+  SELECT
+    word
+  FROM
+    `bigquery-public-data.samples.shakespeare`),
+  Count AS (
+  SELECT
+    COUNT(word) AS total_number_of_words
+  FROM
+    Core),
+  Madness AS (
+  SELECT
+    total_number_of_words + 100500 AS mandess
+  FROM
+    Count)
+SELECT
+  *
+FROM
+  Madness
+```
+
+Elke subquery is nu een aparte tabel binnen de query ("Core", "Count", "Madness"), en die verwijzen naar elkaar. Onze hoofdquery begint op regel 17. Eén kanttekening: WITH werkt alleen in Standard SQL.
+
+Met deze methoden (vooral de laatste) verwerk je data zonder een wildgroei aan tabellen en weergaven.
+
+<h2 id="substr">SUBSTR</h2>
+
+SUBSTR is een stringmethode die je tekst afknipt en er een nieuwe van maakt. We knippen het woord "QUEEN" af, met als doel alleen de eerste letter ("Q") over te houden.
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/substr.png)
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/substr-result.png)
+
+Als marketeer wil je dit gebruiken wanneer je bijvoorbeeld een specifiek deel van een URL uit de datastroom van je site wilt halen.
+
+<h2 id="column-parsing">Kolommen parsen</h2>
+
+Dit wordt een lastige maar nuttige paragraaf. Om een kolom op een bepaald teken (of scheidingsteken, zoals "Tekst naar kolommen" in Excel) te kunnen parsen, hebben we SPLIT en de arraymethode "OFFSET" nodig, en geven we de nieuwe kolommen een naam. Laten we eerst kijken naar het resultaat van een query die ons één kolom met datum, tijd en tijdzone geeft.
+
+```sql
+SELECT
+  created_at
+FROM
+  `bigquery-public-data.samples.github_nested`
+LIMIT
+  10
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/column-parsing-results.png)
+
+Ons scheidingsteken is hier de spatie, want er staat een spatie tussen de datum en de tijd, en tussen de tijd en de tijdzone. De volgende stap is SPLIT gebruiken:
+
+```sql
+SELECT
+  SPLIT(created_at, ' ') AS full_date
+FROM
+  `bigquery-public-data.samples.github_nested`
+LIMIT
+  10
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/column-parsing-results-2.png)
+
+Het resultaat zijn rijen met elk een array erin. De eerste rij is gelijk aan [2012/03/30, 02:17:15, -0700].
+
+Nu moeten we de array parsen met OFFSET(n). De "n" tussen haakjes verwijst naar een element in de array (de index ervan), te beginnen bij nul.
+
+```sql
+SELECT
+  full_date[OFFSET(0)] AS date,
+  full_date[OFFSET(1)] AS time,
+  full_date[OFFSET(2)] AS timezone
+FROM
+  (SELECT
+    SPLIT(created_at, ' ') AS full_date
+FROM
+  `bigquery-public-data.samples.github_nested`
+LIMIT
+  10)
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/column-parsing-results-3.png)
+
+Meer is het niet. Onthoud: ligt de index buiten het bereik, bijvoorbeeld OFFSET(3), dan krijg je een foutmelding. Een terechte vraag is waarom we het niet met SUBSTR doen. Dat kan, en in sommige gevallen is het misschien beter, maar vaak gaat het ten koste van de leesbaarheid.
+
+<h2 id="merge-columns">Kolommen samenvoegen</h2>
+
+Om kolommen samen te voegen gebruik je CONCAT, maar die functie werkt alleen met het datatype STRING.
+
+```sql
+SELECT
+  CONCAT(word, word_count, corpus, corpus_date)
+FROM
+  `bigquery-public-data.samples.shakespeare`
+LIMIT
+  10
+```
+
+Vóór
+
+Na
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/before.png)
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/after.png)
+
+<h2 id="make-sql-do-the-calculations-instead-of-you-analytical-functions">Laat SQL rekenen in plaats van jou: analytische functies</h2>
+
+SQL kan van alles berekenen met zijn analytische functies.
+
+```sql
+SELECT
+  MIN(word_count) AS min_words,
+  MAX(word_count) AS max_words,
+  AVG(word_count) AS average_words
+FROM
+  `bigquery-public-data.samples.shakespeare`
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/analytical-functions-results.png)
+
+Onthoud: wil je waarden voor een specifieke kolom berekenen, dan moet je GROUP BY gebruiken. Terug naar het voorbeeld van het woord "QUEEN".
+
+```sql
+SELECT
+  word,
+  SUM(word_count) AS total_word_count
+FROM
+  `bigquery-public-data.samples.shakespeare`
+WHERE
+  word = "QUEEN"
+GROUP BY
+  word
+```
+
+![Project in BigQuery](/images/last-click-city/BigQuery_guide/analytical-functions-results.png)

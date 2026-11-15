@@ -1,0 +1,252 @@
+---
+title: "BigQuery: door de gebruiker gedefinieerde functies."
+slug: "bigquery-user-defined-functions"
+date: "2020-03-08"
+description: "BigQuery: door de gebruiker gedefinieerde functies. Uitgebreide handleiding om het maximale uit user-defined functions in BigQuery te halen, met voorbeelden in Legacy en Standard SQL."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/bigquery-user-defined-functions.html"
+thumbnail: "/images/last-click-city/For_index_page_17.png"
+excerptLead: "BigQuery heeft een optie genaamd User-Defined Functions, waarmee je data rij voor rij naar eigen inzicht kunt bewerken met JavaScript."
+excerpt: "Je wilt die alleen gebruiken als iets met de standaardmethoden van BQ niet lukt."
+---
+
+<strong>BigQuery heeft een optie genaamd User-Defined Functions, waarmee je data rij voor rij naar eigen inzicht kunt bewerken met JavaScript. </strong>Je wilt die alleen gebruiken als iets met de standaardmethoden van BQ niet lukt.
+
+Hier schrijf je je functies:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-0.JPG)
+
+Hoe werkt het? Je geeft kolommen uit een tabel door aan een functie, die daar rij voor rij iets mee doet en een nieuwe tabel teruggeeft. Stel dat we een pseudoquery hebben waarin Col1 (inputA) en Col2 (inputB) de waarden zijn:
+
+```sql
+SELECT
+  outputA,
+  outputB
+  customFunction(
+  SELECT
+    Col1 AS inputA,
+    Col2 AS inputB
+  FROM
+    Table1)
+```
+
+De functie:
+
+```javascript
+function customFunction(row, emit) {
+  emit({outputA: row.inputA, outputB: row.inputB});
+}
+```
+
+function – het sleutelwoord voor een functie in JavaScript;
+
+customFunction – de naam van de functie, die weergeeft wat hij doet:
+ - addPlusTwo
+ - makeStuff
+ - goOutOfHere
+ - enzovoort.
+
+Row – onze waarde
+
+Emit – wat we teruggeven.
+
+row.inputA en row.inputB zijn de waarden van een rij uit inputA (= Col1) en inputB (= Col2).
+
+De functie krijgt STRING-waarden binnen, dus je standaardmethoden en -eigenschappen horen bij het [type STRING](https://www.w3schools.com/jsref/jsref_obj_string.asp). Ik laat zien wat ik bedoel. Ga [hiernaartoe](http://storage.googleapis.com/bigquery-udf-test-tool/testtool.html).
+
+Je ziet de tabeldata als JSON. "A" is de naam van de kolom en de data ernaast zijn de rijgegevens.
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-1.png)
+
+De eerste rij is "Enter your query data".
+
+De tweede is "here, as JSON".
+
+De derde is "and click "Evaluate" to run your function over the data rows!".
+
+| Rijnummer | a |
+| --- | --- |
+| 1 | Enter your query data |
+| 2 | here, as JSON, |
+| 3 | and click ‘Evaluate’ to run your function over the data rows! |
+
+Daaronder zie je de functie.
+
+Klik op de knop Evaluate en je krijgt data zoals in BigQuery:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-2.png)
+
+Of:
+
+| Rijnummer | len |
+| --- | --- |
+| 1 | 21 |
+| 2 | 14 |
+| 3 | 61 |
+
+Maar wat gebeurt hier? Kijk naar de user-defined function. Je ziet dat die naast "a" de [eigenschap 'length'](https://www.w3schools.com/jsref/jsref_length_string.asp) gebruikt, die de lengte van de tekst telt.
+
+Laten we die functie zo herschrijven (waarbij "replace" de [stringmethode](https://www.w3schools.com/jsref/jsref_replace.asp) is):
+
+```javascript
+function customFunction(row, emit) {
+  emit({new: r.a.replace("JSON", "STRING")});
+}
+```
+
+Evaluate:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-3.png)
+
+Of:
+
+| Rijnummer | <strong>new</strong> |
+| --- | --- |
+| 1 | Enter your query data |
+| 2 | here, as <strong>STRING</strong>, |
+| 3 | and click ‘Evaluate’ to run your function over the data rows! |
+
+Het woord "JSON" is "STRING" geworden.
+
+Nu iets leukers. Laten we de invoerdata zo aanpassen:
+ [&#123;a: “1234”&#125;,
+ &#123;a: “5678”&#125;,
+ &#123;a: “101010”&#125;]
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-4.png)
+
+en de nieuwe functie "Square" schrijven, die onze invoer per rij kwadrateert:
+
+```javascript
+function Square(r, emit) {
+  var value = r.a; // assign row value to var value
+  var square = value ** 2; // square value and assign to var square
+  emit({square: square}); // save var square to column named “square”
+}
+```
+
+Dan krijgen we dit:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-5.png)
+
+Of:
+
+| rij | <strong>square</strong> |
+| --- | --- |
+| 1 | 1522756 |
+| 2 | 32239684 |
+| 3 | 10203020100 |
+
+Laten we dit nu in de nieuwe interface van BigQuery doen. Bijna alles wat we tot nu toe zeiden gaat over Legacy SQL, dus we doen het eerst in dat dialect in de oude interface van BigQuery en schrijven het daarna om naar Standard SQL.
+
+```sql
+SELECT
+  word,
+  corpus
+FROM
+  [bigquery-public-data:samples.shakespeare]
+LIMIT
+  10
+```
+
+Het resultaat is:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-6.png)
+
+Klik nu op UDF Editor:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-0.JPG)
+
+Vervolgens definieer je je functie (het prototype) in BigQuery. Het sjabloon ervan staat al klaar in de UDF Editor:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-7.png)
+
+Onze functie wordt vrij eenvoudig:
+
+```javascript
+function changeWordsAndCorpus(row, emit) {
+  var word = row.word;
+  var corpus = row.corpus;
+
+  if (word == 'treason') {
+     word = 'TRAITOR';
+  }
+
+  if (corpus == 'sonnets') {
+    corpus = 'SONNETS';
+  }
+  emit({modified_word: word, modified_corpus: corpus});
+}
+
+bigquery.defineFunction(
+  'changeWordsAndCorpus',                          // Name of the function exported to SQL
+  ['word', 'corpus'],                              // Names of input columns
+  [{'name': 'modified_word', 'type': 'string'},    // Output schema
+   {'name': 'modified_corpus', 'type': 'string'}],
+  changeWordsAndCorpus                             // Reference to JavaScript UDF
+);
+```
+
+Daarna herschrijven we onze query:
+
+```sql
+SELECT
+  modified_word,
+  modified_corpus
+FROM
+  changeWordsAndCorpus(
+  SELECT
+    word,
+    corpus
+  FROM
+    [bigquery-public-data:samples.shakespeare]
+  LIMIT
+    10)
+```
+
+Draaien we de query, dan is dit het resultaat:
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-8.png)
+
+Nu is het tijd om dit met Standard SQL in de nieuwe interface van BigQuery te doen. Daar zit een kleine kneep in.
+
+```sql
+CREATE TEMP FUNCTION
+  changeWord(word STRING)
+  RETURNS STRING
+  LANGUAGE js AS """
+  if (word == 'treason') {
+     word = 'TRAITOR';
+  }
+  return word;
+""";
+CREATE TEMP FUNCTION
+  changeCorpus(corpus STRING)
+  RETURNS STRING
+  LANGUAGE js AS """
+  if (corpus == 'sonnets') {
+     corpus = 'SONNETS';
+  }
+  return corpus;
+""";
+SELECT
+  changeWord(word) AS modified_word,
+  changeCorpus(corpus) AS modified_corpus
+FROM (
+  SELECT
+    word,
+    corpus
+  FROM
+    `bigquery-public-data.samples.shakespeare`
+  LIMIT
+    10)
+```
+
+Het resultaat is hetzelfde.
+
+![Door de gebruiker gedefinieerde functies in BigQuery](/images/last-click-city/BigQuery_User_defined_functions/bq-js-9.png)
+
+Ja, je kunt het ook met één functie schrijven die een array teruggeeft die je in de query zelf uitsplitst. Maar voor de eenvoud heb ik het met twee functies gedaan. Je kunt bij je eigen functies ook de methoden van SQL zelf gebruiken om data te bewerken in plaats van JavaScript.
+
+Dat was het. Succes!

@@ -1,0 +1,148 @@
+---
+title: "Het marketingbudget verdelen met lineair programmeren."
+slug: "marketing-budget-allocation-via-linear-programming"
+date: "2021-05-28"
+description: "Het marketingbudget verdelen met lineair programmeren."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/marketing-budget-allocation-via-linear-programming.html"
+thumbnail: "/images/last-click-city/For_index_page_33.png"
+excerptLead: "Het budget verdelen is in marketing een echte hoofdpijndossier."
+excerpt: "Om te beginnen draait het om attributiemodellen, die zo nauwkeurig mogelijk proberen weer te geven hoeveel elk marketingkanaal werkelijk bijdraagt aan het converteren van klanten. Ten tweede kan het bedrijf eisen dat er méér (of niet minder) dan een bepaald bedrag naar een kanaal gaat dat niet als sterke presteerder geldt."
+---
+
+<strong>Het budget verdelen is in marketing een echte hoofdpijndossier. </strong>Om te beginnen draait het om attributiemodellen, die zo nauwkeurig mogelijk proberen weer te geven hoeveel elk marketingkanaal werkelijk bijdraagt aan het converteren van klanten. Ten tweede kan het bedrijf eisen dat er méér (of niet minder) dan een bepaald bedrag naar een kanaal gaat dat niet als sterke presteerder geldt. Ten derde is de relatie tussen kosten en conversies meestal niet lineair, door advertenties, veilingen en het volume van kanalen: elke extra euro levert doorgaans minder conversie op. En ten vierde zit er altijd een foutmarge in onze verwachtingen; er is een reeks mogelijke uitkomsten, elk met een eigen waarschijnlijkheid.
+
+Toch is het doel altijd om hier en nu de optimale beslissing te nemen, met zicht op de bijdrage van elk marketingkanaal, met behulp van het attributiemodel en de randvoorwaarden (vanuit de omgeving en de omstandigheden). Daarom kunnen geavanceerde analytische methoden uit de operations research hier van pas komen. We bekijken er een van dichtbij: lineair programmeren (de meest elementaire).
+
+Operations research is een analytische manier om problemen op te lossen met wiskunde. Lineair programmeren is een basismethode [[1]](#footnote-1) die draait om het maximaliseren (of minimaliseren) van bepaalde functies. Bij het verdelen van het budget willen we de conversie maximaliseren, een functie van de kanaalmix waarin elk kanaal zijn eigen attributiewaarde voor conversie heeft. Zoiets als: conversies = coef1\*A + coef2\*B, met kanalen A en B.
+
+Maar is lineair programmeren hier wel het juiste gereedschap? Is de relatie tussen kosten en conversies niet eigenlijk niet-lineair, zoals de Gompertz-functie (een variant van de sigmoïdefunctie) mooi laat zien? Wie de Zoekwoordplanner in Google Ads heeft gebruikt, kent de curves van klikken tegen conversies, CPC tegen klikken, enzovoort.
+
+![Zoekwoordplanner in Google Ads](/images/last-click-city/Marketing_budget_Allocation/0.png)
+
+Ja, het is het juiste gereedschap, maar er spelen twee dingen:
+
+1. Een jaarbudget groeit zelden spectaculair, tenzij je een snelgroeiende startup bent.
+2. Over een korte periode (een maand of kwartaal) <em>mogen</em> we het verloop van die relatie als lineair beschouwen.
+
+Neem een eenvoudig voorbeeld: je hebt een budget van 10.000 $ en maar twee kanalen, Search en Display. Er is geen multi-channel trechter: elk kanaal levert een publiek dat niet overlapt. Met een [eenvoudig](/nl/last-click-city/simple-attributions-via-sql-in-bigquery) last-click-attributiemodel levert Search 125 conversies op bij een CAC van 5 $; Display 200 conversies bij een CAC van 8 $ [[2]](#footnote-2). Je wordt gevraagd zo veel mogelijk op Display te blijven adverteren (de mogelijke redenen komen aan het eind), maar omdat je daarbij een aangepast targetinginstrument wilt testen, stem je ermee in minstens 6000 $ uit te geven om significante resultaten te krijgen. Ons doel is de conversies binnen een gegeven budget te maximaliseren. We moeten eruit halen wat erin zit [[3]](#footnote-3).
+
+Een CAC van 5 $ voor Search betekent dat de conversiewaarde van elke dollar ⅕ is. Elke 5 dollar levert een conversie op. Voor Display, met een CAC van 8 $, is dat ⅛.
+
+De opgave is dus deze functie te maximaliseren:
+ ⅕ \* Search + ⅛ \* Display -> max.
+
+Wat zijn de randvoorwaarden?
+
+1. Budget: de budgetten van Search + Display moeten samen gelijk aan of kleiner dan 10.000 $ zijn:
+    Search + Display &lt;= 10.000
+2. Display moet minstens 6000 $ uitgeven:
+    Display >= 6.000
+3. Het budget van Search moet positief zijn maar niet hoger dan 10.000:
+    0 &lt;= Search &lt;= 10000
+4. Het budget van Display moet ook positief zijn maar niet hoger dan 10.000:
+    Display >= 10.000 (vergeet niet dat het ook meer dan 6000 moet zijn.)
+
+Grafische oplossing. Display staat op de X-as, Search op de Y-as:
+
+1. Uit de randvoorwaarden — het maximale budget voor Search of Display en positieve waarden — krijgen we deze weergave:
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/1.jpg)
+
+1. Tweede randvoorwaarde: Display >= 6.000. Trek een lijn door het punt (6000, 0) loodrecht op OY.
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/2.jpg)
+
+Zo ontstaat een driehoek met een continu aantal mogelijke oplossingen:
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/3.jpg)
+
+Alle punten binnen de driehoek en op de zijden voldoen aan de randvoorwaarden. Het doel is daaruit de optimale oplossing te vinden, die ons het hoogste resultaat geeft.
+
+1. Nu zoeken we de maximale waarde van de functie die we willen maximaliseren (in turkoois). Stel eerst dat we 6000 $ aan Display besteden. Dat geeft 6000/8 = 750 conversies (waarde). Om precies dat aantal met Search te halen, moeten we 750\*5 = 3750 $ uitgeven. Ons eerste punt is dus (6000, 0) en het tweede (3750, 0). Mooi, maar we houden 250 $ over. Kijkend naar de CAC voelt het logischer dat aan Search te besteden.
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/4.jpg)
+
+1. Nu trekken we nog een lijn, net als wanneer we al het geld op Display zetten: 10000\*0,125 = 1250 (conversies). Om dat aantal met Search te halen, moeten we 1250/0.2 = 6250 uitgeven. De punten worden (10000, 0) en (0, 6250), en onze nieuwe lijn loopt evenwijdig aan de eerste. Alleen schendt die onze eerste randvoorwaarde, dus voor ons is het geen haalbare oplossing.
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/5.jpg)
+
+1. Zo komen we bij ons laatste punt: (6000, 4000), oftewel 4000 $ voor Search en 6000 $ voor Display. Die verdeling van het budget levert ons 1550 conversies op. Dat is het maximum dat we binnen alle randvoorwaarden kunnen halen.
+
+Deze opgave is natuurlijk niet bijzonder moeilijk. Het is overduidelijk dat Search het meeste oplevert. Er is maar één manier om de rest van het geld (4000) te besteden: daar opnieuw in investeren.
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/6.jpg)
+
+Overigens kun je de kans om de optimale oplossing bij toeval te vinden uitdrukken als een meetkundige kans. Zoals gezegd staat onze rode driehoek rechts, gebaseerd op de randvoorwaarden, voor alle mogelijke oplossingen. De oppervlakte van die driehoek is het geheel aan mogelijke oplossingen of uitkomsten = ½\*4000\*4000 = 8 miljoen. Maar slechts één punt is de optimale oplossing, dus de kans om bij toeval goed te gokken is 1 op 8 miljoen: praktisch onmogelijk. Zelfs als we alleen de lengte van de zijden nemen (= we geven het hele budget uit), 4000+4000+5656,85 (de schuine zijde) = 13656, en 1/13656 = 0,00007. Nog steeds onmogelijk. Daarom volstaat het niet om alleen randvoorwaarden te gebruiken: dit alles moet je doorrekenen met methoden uit de operations research. Ja, doorrekenen, want niet elke opgave is zo makkelijk als deze en niet elke opgave laat zich grafisch weergeven.
+
+<strong>Numerieke oplossing</strong>
+
+Voor de eenvoud hadden we in ons voorbeeld maar twee kanalen. Bij drie moeten we naar de driedimensionale ruimte en wordt de verzameling oplossingen een vlak. Bij vier komen we in een vierdimensionale ruimte en wordt die verzameling een hypervlak, zodat een grafische oplossing onmogelijk is. Daarom bestaat er ook een numerieke oplossing, die we met Python berekenen. De volledige code én de grafische oplossing vind je [hier](https://github.com/SergeyMatrosov/Marketing_Budget_Allocation_via_Linear_Programming/).
+
+<strong>Met SciPy Optimize</strong>
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/7.jpg)
+
+<strong>Met GEKKO</strong>
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/8.jpg)
+
+Naar mijn idee is GEKKO veel leesbaarder dan SciPy en uitstekend geschikt voor doelen die om lineair programmeren vragen. Bovendien voelt het werken aan niet-lineaire problemen er minder frustrerend dan met SciPy. Maar de keuze is aan jou.
+
+Dat viel mee, toch? Klopt, je had het ook met pen en papier gekund. Alleen kunnen er heel veel randvoorwaarden bij komen.
+
+Laten we de opgave wat lastiger maken. Stel dat Search een capaciteitsgrens heeft, zodat het effectieve budget daarvoor niet boven 1000 $ uitkomt. Er zijn ook twee extra kanalen: Paid Social, dat één conversie per 6 $ oplevert, en Video, één per 10 $. De teamleads van die kanalen zeggen elk minstens 1000 $ nodig te hebben, dus:
+
+⅕ \* Search + ⅛ \* Display + ⅙ \*Paid Social + 1/10\* Video-> max.
+
+Aanvullende randvoorwaarden:
+
+1. Search &lt;= 1000$
+2. Paid Social >= 1000$
+3. Video >= 1000$
+
+Zoals gezegd is er door het aantal dimensies geen grafische oplossing. Dit is de numerieke:
+
+![Verdeling van het marketingbudget](/images/last-click-city/Marketing_budget_Allocation/9.jpg)
+
+Ook dat viel mee. Deze voorbeelden laten duidelijk zien dat het in ons geval vooral om de randvoorwaarden draait, want zonder die voorwaarden gaat al het geld naar het kanaal met de hoogste coëfficiënt. En ten tweede komen die coëfficiënten uit het attributiemodel. Verschillende modellen kennen verschillende waarde toe, en daar moet je rekening mee houden als je meerdere modellen gebruikt om je resultaten te beoordelen. Hoe zit het dan met die randvoorwaarden in marketingtermen?
+
+<strong>Randvoorwaarden</strong>
+
+Om te beginnen de capaciteit van een kanaal. Elke extra euro levert doorgaans minder waarde op. Ten tweede gaat media-inkoop niet alleen over het aantal conversies, maar vooral over de kwaliteit ervan en wat ze opleveren. Search haalt in ons voorbeeld misschien de meeste conversies, maar Display levert, hoe duur ook, per conversie veel meer op, simpelweg omdat de targeting beter is. Daarom wordt ons gevraagd daar 60% van het budget in te steken, om twee doelen in balans te houden: aantal conversies en rendement.
+
+Het derde punt: anders dan in ons voorbeeld heeft marketing tegenwoordig vaak een multi-channel trechter en gebruikt het eigen attributiemodellen (zoals eerder genoemd: Markov, Shapley, enzovoort) die de bijdrage aan conversies proberen te bepalen. Maar weten welk kanaal het meest bijdraagt betekent niet dat je daar het hele budget in moet stoppen. Sluit je andere kanalen uit, dan kan het marketingresultaat juist omslaan.
+
+Stel dat je auto’s verkoopt. Je hebt één buitenreclame en één verkoper. De reclame brengt je mogelijke klanten met enige interesse, en de verkoper zorgt dat ze je auto’s kopen. De bijdrage van de reclame aan de verkoop is 0,1 (ze trekt alleen aan) en 0,9 komt van de verkoper (samen = 1 verkochte auto). We hebben respect voor het werk van die tweede, maar onderschatten we de rol van de reclame ("Hallo! Wij verkopen hier auto’s. Ja, precies hier. Wist je dat?") en schrappen we die, dan droogt de stroom klanten helemaal op. Onthoud dus: niet alle kanalen kunnen converteren, maar ze kunnen er wel bij helpen.
+
+Je moet dus de dynamiek van de coëfficiënten bij verschillende budgetten begrijpen, en ook hoe ze elkaar onderling beïnvloeden. Stel dat we deze dataset hebben:
+
+|   | Investering/kanaal | Search | Display |
+| --- | --- | --- | --- |
+| 1 | Laag (2019) | 0.7 (test) | 0.3 (test) |
+
+Eerste rij:
+
+We testten een klein budget op Search en Display. Daaruit bleek dat het gewicht, de bijdrage aan conversie, van de eerste 0,7 is en van de tweede 0,3 (samen = 1). Dat betekent niet dat we alles aan Search moeten uitgeven, want Display kan een belangrijke rol spelen bij het binnenhalen van gebruikers.
+
+|   | Investering/kanaal | Search | Display |
+| --- | --- | --- | --- |
+| 1 | Laag (2019) | 0.7 (test) | 0.3 (test) |
+| 1 | Hoog (2020) | 0.6 (↓) | 0.4 (↑) |
+
+Tweede rij:
+
+Op basis van de cijfers uit de eerste rij besloten we meer budget (dat zelf ook groter was geworden) aan Search toe te wijzen[[4]](#footnote-1). Verrassend genoeg daalde het gewicht ervan.
+
+Wil je je advertenties optimaal uitserveren, dan moet je de dynamiek van de kanaalmix te pakken krijgen door te testen en er data uit te halen, met oog voor elk kanaal op zijn eigen merites. Dat geeft je zonder meer de sleutel tot de randvoorwaarden waarmee je bij het verdelen van een budget rekening moet houden.
+
+We raden je sterk aan je eigen grenzen in kaart te brengen en de waarden met lineair programmeren door te rekenen. We hopen dat ons voorbeeld je helpt. Succes!
+
+<p id="footnote-1">[1] je wilt eigen methoden gebruiken als je het echt nauwkeuriger wilt. Maar alles heeft een prijs: de berekeningen worden flink lastiger.</p>
+
+<p id="footnote-2">[2] Hoewel we hier maar kort bij stilstaan (om ons op lineair programmeren te concentreren), moet je beseffen dat elke attributie andere aannames doet over de waarde van elk kanaal. Zorg dus dat het gekozen attributiemodel weergeeft hoe de gebruiker met de kanaalmix omgaat. Besef ook dat geavanceerde attributiemodellen zoals de [Shapley-waarde](/nl/last-click-city/the-shapley-value-in-data-driven-attribution) of de [markovketen](/nl/last-click-city/markov-chain-attribution-model) een bijdragewaarde aan de conversie toekennen, en dat de som van hun coëfficiënten daarom 1 moet zijn: het ene kanaal is verantwoordelijk voor 70% van het werk om te converteren en het andere voor 30% = 100% = 1. In ons geval, met eenvoudige attributie, is dat niet zo.</p>
+
+<p id="footnote-2">[3] Natuurlijk gaat het lang niet altijd om conversies, maar eerder om geld. Bij het beoordelen van resultaten moeten we op andere dingen letten. Maar voor dit voorbeeld houden we maximale conversies als doel aan.</p>
+
+<p id="footnote-2">[4] Let op: de verdeling in verhouding is niet gelijk aan het gewicht van het kanaal, vanwege mogelijke randvoorwaarden.</p>

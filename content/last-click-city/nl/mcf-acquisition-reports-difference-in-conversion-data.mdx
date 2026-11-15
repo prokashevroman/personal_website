@@ -1,0 +1,40 @@
+---
+title: "Multi-channel trechters en acquisitierapporten: verschil in conversiedata"
+slug: "mcf-acquisition-reports-difference-in-conversion-data"
+date: "2019-01-09"
+description: "Multi-channel trechters en acquisitierapporten: verschil in conversiedata. Google Analytics gebruikt standaard het attributiemodel Laatste niet-directe klik in alle rapporten behalve de multi-channel trechters."
+originalUrl: "https://lastclick.city/mcf-acquisition-reports-difference-in-conversion-data.html"
+thumbnail: "/images/last-click-city/Assisted_for_index_page.png"
+excerptLead: "In ons werk gebruiken we vaak uiteenlopende"
+excerpt: "rapporten van Google Analytics om de prestaties van kanalen en campagnes te beoordelen. De meeste standaardrapporten zijn prima om de cijfers vluchtig te bekijken en wat basisinformatie op te halen, terwijl de rapporten met multi-channel trechters bedoeld zijn voor iets geavanceerder analysewerk."
+---
+
+<strong>In ons werk gebruiken we vaak uiteenlopende </strong> rapporten van Google Analytics om de prestaties van kanalen en campagnes te beoordelen. De meeste standaardrapporten zijn prima om de cijfers vluchtig te bekijken en wat basisinformatie op te halen, terwijl de rapporten met multi-channel trechters (MCF) bedoeld zijn voor iets geavanceerder analysewerk. Bijvoorbeeld als je wilt weten hoeveel conversies aan een bepaald kanaal of een bepaalde campagne zijn toegeschreven, niet meteen maar pas enige tijd na de klik. Precies wat er gebeurt bij veel bedrijven waar de aankoop niet kort na de klik volgt.
+
+Het rapport Conversies met assistentie is een uitstekende plek om dat getal te vinden. Toch raak je makkelijk in verwarring als je het aantal (of de waarde van de) last-clickconversies uit een acquisitierapport vergelijkt met dezelfde metriek in het rapport Conversies met assistentie.
+
+Laten we bijvoorbeeld de last-click- en de geassisteerde conversies bekijken van een van de betaalde zoekcampagnes:
+
+![Acquisitierapport](/images/last-click-city/Assisted1.png)
+
+Prima, we zien in het acquisitierapport één last-clicktransactie van $999. Laten we daarna het rapport Conversies met assistentie van diezelfde campagne bekijken (om te zien of we er extra waarde aan kunnen toekennen):
+
+![Acquisitierapport](/images/last-click-city/Assisted2.png)
+
+Het rapport oogt vreemd: we zien één geassisteerde conversie voor hetzelfde bedrag, maar waar is de last-clickconversie gebleven? Moeten we de conversies uit de verschillende rapporten optellen? Moeten we deze aankoop één keer tellen? Of rammelen de data van Google Analytics gewoon? Het verschil tussen de conversiedata in de acquisitierapporten en die met multi-channel trechters kan raadselachtig zijn.
+
+De verklaring is vrij eenvoudig, en verdient misschien een plek vooraan in het hele Helpcentrum van Google Analytics. Hier is hij ([Helpartikel van Google Analytics](https://support.google.com/analytics/answer/1665189?hl=en&ref_topic=3205717)):
+
+> "Het model Laatste niet-directe klik is het standaardmodel voor rapporten buiten de multi-channel trechters."
+
+Google gebruikt dus verschillende attributiemodellen in verschillende secties. Overal behalve in de MCF-rapporten is dat Laatste niet-directe klik, wat betekent dat directe conversies worden toegeschreven aan de vorige niet-directe interactie. In de MCF-rapporten geldt een ander model dat geen specifieke naam heeft, maar ik denk dat we het gerust multi-channel of geassisteerd mogen noemen.
+
+Dezelfde transactie kan dus in het acquisitierapport als last-click worden toegeschreven en in het MCF-rapport als geassisteerd. Om beter te begrijpen hoe dat werkt, stellen we ons een eenvoudige route van een gebruiker voor:
+
+![Route van de gebruiker](/images/last-click-city/Userpath.png)
+
+In alle rapporten van Google Analytics behalve die van MCF zien we deze aankoop toegeschreven aan de betaalde zoekadvertentie. Maar in het MCF-rapport zien we hem toegeschreven aan Direct als last-click, en aan de betaalde zoekadvertentie als assistentie:
+
+![Route van de gebruiker](/images/last-click-city/Userpath2.png)
+
+<em>Samengevat:</em> raak niet in verwarring als de cijfers in MCF- en niet-MCF-rapporten niet precies overeenkomen. Onthoud simpelweg dat Google Analytics standaard het attributiemodel Laatste niet-directe klik gebruikt in alle rapporten behalve die van MCF. Hoogstwaarschijnlijk is er in het rapport Conversies met assistentie dus gewoon waarde toegekend aan de directe interacties.

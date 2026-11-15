@@ -1,0 +1,1062 @@
+---
+title: "Klantreis en multi-channel trechter van app-promotie met data uit AppsFlyer."
+slug: "user-journey-and-multi-channel-funnel-using-appsflyer-data"
+date: "2023-02-21"
+description: "Het marketingbudget verdelen met lineair programmeren."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/user-journey-and-multi-channel-funnel-using-appsflyer-data.html"
+thumbnail: "/images/last-click-city/For_index_page_40.png"
+excerptLead: "Er zijn minstens twee manieren om de klantreis te volgen:"
+excerpt: "binnen een product, wat het terrein van productanalyse is, en over de verkeerskanalen heen, wat het terrein van marketinganalyse is. Dat laatste heet een multi-channel trechter. Tegenwoordig bestaan web- en app-promotie naast elkaar, dus zijn er drie multi-channel trechters: die van het web, die van apps en die van beide samen."
+---
+
+<strong>Voor we beginnen een waarschuwing: </strong>door de AVG en iOS 14.5 worden er minder data gedeeld, dus consistente data krijg je er niet uit.
+
+Er zijn minstens twee manieren om de klantreis te volgen: binnen een product, wat het terrein van productanalyse is, en over de verkeerskanalen heen, wat het terrein van marketinganalyse is. Dat laatste heet een multi-channel trechter. Tegenwoordig bestaan web- en app-promotie naast elkaar, dus zijn er drie multi-channel trechters [<sup>1</sup>](#footnote-1): [die van het web](/nl/last-click-city/top-conversion-paths-in-ga-and-bigquery), die van apps en die van beide samen.
+
+Vandaag bouwen we een klantreis en een multi-channel trechter met data uit AppsFlyer voor app-acquisitie. Het resultaat is een trechter van de app-bronnen, de zogeheten `media_sources`, die gebruikers binnenhaalden. Dit zijn de eindresultaten:
+
+1. Klantreis:
+
+![Het eindresultaat](/images/last-click-city/AppsFlyer/1.png)
+
+1. Multi-channel trechter:
+
+![Resultaat van de multi-channel trechter](/images/last-click-city/AppsFlyer/2.png)
+
+Het probleem is dat dit erg lastig te doen is, door een aantal hindernissen bij het meten van app-promotie.
+
+### Meten op het web
+
+Denk even terug aan het meten op het web, dat vrij rechttoe rechtaan is:
+
+![Meten op het web](/images/last-click-city/AppsFlyer/4.png)
+
+Met een UTM kun je vrijwel alle online bronnen meten [<sup>2</sup>](#footnote-1).
+
+### Meten in apps
+
+Bij apps zitten er twee extra tussenstations in:
+
+![Meten in apps](/images/last-click-city/AppsFlyer/3.png)
+
+Een van de problemen is dat je geen informatie rechtstreeks uit de App Store krijgt. <strong>Mobile Measurement Partners (MMP’s) als AppsFlyer</strong> kunnen dat wel, en die heb je dus nodig om bronnen te meten.
+
+De beschikbaarheid van de ruwe data hangt af van je abonnement! Er zijn bijvoorbeeld tabellen die uniek zijn voor DataLocker [<sup>3</sup>](#footnote-3) en de opslag van ruwe rapporten van AppsFlyer, beschikbaar als extra premiumfunctie: `clicks, impressions, clicks retargeting, impressions retargeting, sessions, retargeting sessions, cross-platform engagements.`
+
+Helaas is ook voor MMP’s niet alle informatie beschikbaar, en er gelden een paar beperkingen.
+
+1. AppsFlyer kan in de tabel `install` het kanaal bewaren dat de installatie in gang zette plus <em>slechts drie</em> laatste bijdragers aan die installatie, maar was een van die bijdragers FB (bijvoorbeeld contributor-1), dan krijg je in die kolom niets [<sup>4</sup>](#footnote-4).
+2. In de ruwe data van de tabel `install` staan gegevens die als `restricted` zijn gemarkeerd [<sup>7</sup>](#footnote-7). Dat geldt bijvoorbeeld voor Facebook. Voor Android bestaat er een manier om daar deels omheen te werken: Google Install Referrer[<sup>8</sup>](#footnote-8). Is de media_source `restricted`, dan worden bovendien alle gegevens over bijdragers (assists) aan de installatie gewist. Staat de bijdrager op de lijst met beperkte bronnen, dan is de waarde van het veld null (niet elke null in de bijdragersdata betekent dus dat er geen bijdragers waren).
+3. AppsFlyer worstelt zelf ook met zijn attributie, omdat in sommige gevallen de identificatie van het contact met partners ontbreekt. Daarom kent het verschillende manieren om installaties, events en retargetingbronnen aan een specifieke media_source toe te schrijven, <strong>bijvoorbeeld een probabilistische methode</strong>. Daarover meer bij de tabel `install`.
+4. AVG, iOS 14.5, Android 12: zodra gebruikers gepersonaliseerde advertenties weigeren, worden de app-id’s (IDFA bij Apple, GAID bij Android) als null of als een reeks nullen vastgelegd, waardoor koppelen aan de tabel `click` onmogelijk wordt.
+5. Geeft een gebruiker van iOS 14.5 geen toestemming via App Tracking Transparency (ATT), dan wordt dat vastgelegd als `“organic”`.
+6. Dat de media_source `“organic”` is, betekent niet altijd dat de gebruiker Google Play of de App Store opende, de app zocht en installeerde zonder op een advertentie te klikken. AppsFlyer markeert alles als `“organic”` <em>zodra het de bron niet kan bepalen</em> of wanneer het attributievenster van de bron voorbij is.
+
+Ja, je kunt het verrijken met data uit de tabel `click`, <strong>maar SRN-data van Google, FB en dergelijke zitten er niet bij.</strong> [<sup>5</sup>](#footnote-5) [<sup>6</sup>](#footnote-6) Het goede nieuws is, naar onze ervaring, dat de vuistregel "één kanaal, één installatie" meestal opgaat; en zijn er veel bijdragers aan de installatie, dan kun je er 95% van de tijd op rekenen dat je alle contactmomenten vóór de installatie compleet hebt.
+
+Kortom: <strong>zelfs netjes samengevoegde data uit AppsFlyer blijven erg versnipperd</strong>. De hamvraag is, bij wijze van vergelijking: kun je drinken uit een gebroken kopje dat met maar de helft van de scherven is gelijmd?
+
+1. De bijzonderheden van het meten van contact met kanalen:
+
+1. De belangrijkste: alle contacten met kanalen (media_sources) <strong>worden toegeschreven aan de events die apps aan AppsFlyer doorgeven, zeker als het om retargetingcampagnes gaat. Er bestaat geen standaardevent van AppsFlyer zoals `install` wanneer we het contact van retargetingcampagnes willen vastleggen</strong>. Stel dat de installatie van je app van de bron `lastclickcity` kwam en dat je een retargetingcampagne in `google` startte op actieve gebruikers. In de app meet je (met je eigen tracker) maar één event: `“registration”`. <em>Stuur je</em> dat `“registration”`-event niet naar AppsFlyer terwijl de gebruiker wel een `registration` deed, dan zie je geen enkele rij met de bron `google`:
+2. Stuur je dat event wel maar heb je de campagne van google niet als retargetingcampagne gemarkeerd (`is_retargeting_true`) binnen AppsFlyer, dan <strong>wordt `“registration”` aan de installatiebron toegeschreven</strong>.
+3. Is er helemaal geen <em>retargetingcampagne</em>, dus alleen een installatiecampagne, en triggert de gebruiker een `“registration”`-event, dan wordt dat aan de installatiebron toegeschreven.
+
+| appsflyerid | media_source | event | event_time |
+| --- | --- | --- | --- |
+| 111-111 | lastclickcity | install | 2021-04-08 |
+
+(Geen rijen met het login-event = geen rijen met de bron "google")
+
+Omdat contact = het afgaan van een event (= engagement [<sup>9</sup>](#footnote-9)), wordt de bron standaard niet gemeten. Vergeet dat niet [<sup>10</sup>](#footnote-10). Ja, AppsFlyer kent een sessie, <strong>maar een bron van de sessie bestaat niet, en die zijn alleen beschikbaar in DataLocker</strong>! Alleen events kunnen een contact zichtbaar maken: geen event betekent geen contact met het kanaal. Je kunt echter niet zomaar élk (sic!) event naar AppsFlyer sturen. Daarover straks meer.
+
+| appsflyerid | media_source | event | event_time |
+| --- | --- | --- | --- |
+| 111-111 | lastclickcity | install | 2021-04-08 |
+| 111-111 | <strong>lastclickcity</strong> | registration | 2021-04-09 |
+
+In sommige gevallen kan die null zijn.
+
+Vergeet niet een retargetingcampagne ook als <em>retargeting</em> te markeren om dit te krijgen:
+
+| appsflyerid | media_source | event | event_time |
+| --- | --- | --- | --- |
+| 111-111 | lastclickcity | install | 2021-04-08 |
+| 111-111 | <strong>google</strong> | registration | 2021-04-09 |
+
+Er staat meer informatie over de attributie van retargetingcampagnes, met beeldmateriaal, [hier](https://support.appsflyer.com/hc/en-us/articles/207033786-Retargeting-attribution-guide#example-retargeting-scenarios).
+
+| appsflyerid | media_source | event | event_time |
+| --- | --- | --- | --- |
+| 111-111 | lastclickcity | install | 2021-04-08 |
+| 111-111 | <strong>lastclickcity</strong> | registration | 2021-04-09 |
+
+Wij raden aan die tweede rij te wijzigen in `direct/none.`
+
+| appsflyerid | media_source | event | event_time |
+| --- | --- | --- | --- |
+| 111-111 | lastclickcity | install | 2021-04-08 |
+| 111-111 | <strong>direct/none</strong> | registration | 2021-04-09 |
+
+1. Je denkt nu misschien: waarom niet élk event dat je in je app meet naar AppsFlyer sturen? Omdat het niet altijd gratis is. En omdat AppsFlyer dat niet is
+   
+   - Voor de gamesector bestaat een abonnement op basis van events, en daarom stuur je in dat geval alleen de events door die er voor marketing echt toe doen.
+   - In alle andere gevallen betaal je voor niet-organische installaties, reattributies (herhaalde installaties) en <strong>re-engagements (die sterk met retargeting samenhangen</strong>[<sup>11</sup>](#footnote-11)). Je zou AppsFlyer dus niet moeten volstoppen met events.
+2. Wil je app- en webdata over gebruikers combineren, <strong>houd de niet-ingelogde zone van je app dan zo klein mogelijk</strong>. Zet gebruikers ertoe aan zich te registreren zodra ze je app voor het eerst openen. Daarna kun je ze een gebruikers-ID (`customer_user_id`) geven, en dat is dé sleutel om app- en webdata te koppelen. Met `appsflyer_id` lukt dat niet (het equivalent van de client-ID van GA, maar voor apps), omdat je die dimensie niet op het web kunt implementeren; die geldt alleen binnen de app.
+3. Controleer de inclusievensters in de interface van AppsFlyer: dat zijn de klassieke terugkijkperioden voor vertoningen en klikken.
+4. Je moet ook nagaan of er exclusievensters zijn: de minimale tijd tussen re-engagementconversies en de minimale inactieve periode.
+   
+   1. Minimale tijd tussen re-engagementconversies: standaard wordt het lopende re-engagementvenster gesloten en een nieuw re-engagement vastgelegd; de daaropvolgende in-app-events worden aan dat meest recente re-engagement toegeschreven. Om dat te voorkomen stel je een minimale tijd tussen re-engagementconversies in. Pas als die tijd verstreken is, kan er een volgend re-engagement worden vastgelegd.
+   2. Minimale inactieve periode: door een minimale inactiviteitstijd in te stellen schrijft AppsFlyer actieve gebruikers niet aan retargetingcampagnes toe = alle events gaan naar de media source van de installatie. Staat de minimale inactiviteit bijvoorbeeld op drie dagen, dan worden gebruikers die in de afgelopen 0-3 dagen actief waren niet toegeschreven.
+
+### Aanbevelingen voor meten in apps bij een abonnement op basis van events
+
+Met AppsFlyer raden we het volgende aan:
+
+1. Denk heel goed na over de eventarchitectuur binnen AppsFlyer: volg deze [aanbevelingen](https://support.appsflyer.com/hc/en-us/articles/115005544169-Rich-in-app-events-Overview#view-inapp-event-data).
+2. Stuur er alleen marketingevents naartoe.
+3. Retargeting:
+   
+   1. Draai je een retargetingcampagne, markeer die dan ook als retargeting in AppsFlyer. Anders worden de events aan de installatiebron of -campagne toegeschreven.
+   2. Is die bedoeld voor <em>niet-geregistreerde gebruikers</em>:
+      
+      - Stuur ze naar een <em>niet-ingelogd scherm dat <strong>niet het hoofdscherm</strong> [<sup>12</sup>](#footnote-12) is</em>, speciaal gemaakt voor retargetingcampagnes van dit type (voor niet-geregistreerde gebruikers).
+      - Zorg dat geen enkele andere gebruiker er vanaf andere schermen in de app kan komen!
+      - Stel een `“open”`-event in AppsFlyer in om het kanaal zichtbaar te maken.
+   3. Is die bedoeld voor <em>geregistreerde gebruikers</em>:
+      
+      - Stuur ze naar een <em>ingelogd scherm</em> dat speciaal is gemaakt voor retargetingcampagnes van dit type (voor niet-geregistreerde gebruikers).
+      - Zorg dat geen enkele andere gebruiker er vanaf andere schermen in de app kan komen!
+      - Stel een `“open”`-event in AppsFlyer in om het kanaal zichtbaar te maken.
+   
+   Stel je een "open"-event in voor elk scherm, of zelfs alleen voor het hoofdscherm, dan schiet je volume aan ruwe data enorm omhoog.
+4. Verklein de niet-ingelogde zones zodat je zo snel mogelijk een <strong>user_id</strong> hebt.
+5. Verrijk de eventdata die aan de door AppsFlyer vastgelegde kanalen kunnen worden toegeschreven met GA4, gekoppeld aan AppsFlyer via het <strong>user_id</strong>. [<sup>13</sup>](#footnote-13)
+6. <em>Deel de dev.key niet</em> met iemand buiten je bedrijf: je loopt het risico met events te worden gespamd.
+
+### Tabellen met ruwe data van AppsFlyer
+
+<strong>Nogmaals: de beschikbaarheid van de ruwe data hangt af van je abonnement!</strong>
+
+Je komt zo aan de ruwe data [<sup>14</sup>](#footnote-14):
+
+- De exportpagina voor ruwe data in de interface
+- Pull API en Push API
+- [DataLocker](https://support.appsflyer.com/hc/en-us/articles/360000877538-Data-Locker-for-advertisers): ook dit hangt van je abonnement af. Geldt dat voor jou, dan zie je daar de ingerichte datastroom naar BQ. Niet alle tabellen zijn vanaf het begin in BQ beschikbaar. ![Data Locker](/images/last-click-city/AppsFlyer/DataLocker.png)
+
+Laten we eens kijken wat we met DataLocker van AppsFlyer in onze database krijgen. Met 9 hoofdtabellen [<sup>15</sup>](#footnote-15) kun je al een klantreis bouwen:
+
+clicks
+
+installs
+
+post-attribution installs
+
+inapps
+
+clicks_retargeting
+
+inapps_retargeting
+
+post-attribution in-apps
+
+organic_uninstalls
+
+uninstalls
+
+Hier is een schema van hoe de meeste van deze tabellen, die samen de klantreis vormen, met elkaar verbonden zijn:
+
+![Schema van de klantreis](/images/last-click-city/AppsFlyer/5.png)
+
+- t1, t2, enzovoort staan voor "touch" (contact).
+- c1, c2, enzovoort staan voor "contributor" (bijdrager).
+- e1, e2, enzovoort staan voor "event".
+- Een stippellijn staat voor attributie door AppsFlyer.
+- SRN-data staan alleen in de tabellen "installs" en "inapps" + "inapps_retarg".
+
+Er zijn nog 4 extra tabellen:
+
+organic_uninstalls
+
+uninstalls
+
+post-attribution installs
+
+post-attribution in-app events
+
+De laatste twee zijn rapporten uit de tool Protect360, die bescherming tegen fraude biedt.
+
+`post-attribution installs:` Protect kan de media source van een installatie tot 7 dagen na de installatie (8 dagen in totaal) wijzigen in organic of in een van de bijdragers [<sup>16</sup>](#footnote-16) aan die installatie. De juiste media source staat dan in de kolom `rejected_reason_value` [<sup>17</sup>](#footnote-17). Meestal is die null of organic.
+
+`post-attribution in-app events:` Protect kan de media source van events tot 30 dagen na de installatie wijzigen. De juiste media source staat in de kolom `rejected_reason_value`. Meestal is die null of organic.
+
+We hebben negen voorbeeldtabellen gemaakt met het benodigde aantal kolommen, zodat ze de data nabootsen zoals die er in de echte ruwe data van AppsFlyer uitzien.
+
+### Informatie over de gebruikers
+
+Er zijn zes gebruikers met verschillende trajecten, elk met hun eigen bijzonderheid.
+
+`100-200` heeft een frauduleuze media_source bij de installatie en een frauduleuze retargetingcampagne. Allebei moeten we die aanpassen met de tabellen van Protect360.
+
+`111-222` heeft een andere installatietijd in de tabellen `clicks` en `inapps`. We gebruiken de installatietijd uit `inapps`, omdat die eerder viel. Er zit ook een dubbel contact in clicks en installs via de bron `mobtop`. Dat ontdubbelen we met DISTINCT.
+
+`333-444` heeft een herinstallatie vanuit de retargetingcampagne.
+
+`777-888` heeft een frauduleuze media_source bij de installatie en geen juiste media source, dus deze gebruiker moeten we verwijderen.
+
+`999-100` heeft een frauduleuze retargetingcampagne en geen juiste media source daarvoor, dus de rij met de retargetingcampagne van deze gebruiker moeten we verwijderen.
+
+### Tabellen
+
+We hebben geprobeerd alle datavelden te gebruiken zoals ze zijn [<sup>18</sup>](#footnote-18).
+
+### Clicks
+
+Dit zijn klikken op advertenties <strong>maar zonder de SRN’s</strong> als Google, Facebook enzovoort. [<sup>19</sup>](#footnote-19) Onthoud: heeft een gebruiker je app al geïnstalleerd maar klikt hij toch op je advertentie, dan komen die klikken in de tabel "click". En klikken gebruikers op een advertentie zonder je app te openen, dan staan die klikken er ook in.
+
+```sql
+WITH
+ clicks AS (
+   SELECT
+       '2022-03-29 15:03:02 UTC' AS event_time,
+       'click' AS event_name,
+       'cpanetwork1' AS media_source,
+       'aaa111-bbb111' AS advertising_id
+   UNION ALL
+    SELECT '2022-03-30 16:15:24 UTC', 'click', 'cpanetwork2', 'aaa111-bbb111'
+   UNION ALL
+    SELECT '2022-04-01 17:15:00 UTC', 'click', 'cpanetwork3', 'aaa111-bbb111'
+   UNION ALL
+    SELECT '2022-03-31 16:03:47 UTC', 'click', 'mobtop', 'aaa111-bbb111'
+   UNION ALL
+    SELECT '2022-03-28 17:15:23 UTC', 'click', 'cpanetwork1', 'ccc555-ddd555'
+   UNION ALL
+    SELECT '2022-03-30 18:15:32 UTC', 'click', 'cpanetwork2', 'ccc555-ddd555'
+ ),
+
+SELECT
+   *
+FROM clicks
+```
+
+![Clicks in AppsFlyer](/images/last-click-city/AppsFlyer/6.png)
+
+### Installs
+
+1. Hierin staan de installatiebron en de assisterende media sources. Onthoud: wordt de app wel gedownload maar nooit geopend, dan <em>kan AppsFlyer geen enkele installatie vastleggen</em>.
+2. Waren er wel klikken vanuit de SRN van een bepaalde gebruiker maar geen installatie van die persoon, dan zijn er geen data.
+3. Er zijn data van meerdere partners, aangezien Facebook meestal als restricted staat ingesteld.
+4. Het reattributievenster "is een tijdvenster dat begint op het moment dat een gebruiker de app voor het eerst installeert en doorloopt zolang de adverteerder instelt (standaard 90 dagen). Binnen het reattributievenster worden <em>herinstallaties niet als nieuwe installaties geregistreerd</em> en genereren ze geen nieuwe install-postback, <em>tenzij ze voortkomen uit een</em> <strong>retargeting</strong>campagne".[<sup>20</sup>](#footnote-20)
+
+![Reattributievenster](/images/last-click-city/AppsFlyer/7-0.png)
+
+Dat betekent dat als de gebruiker je app <em>binnen</em> het reattributievenster verwijdert en opnieuw installeert vanuit
+ - een andere campagne voor gebruikersacquisitie, <em>er geen attributie plaatsvindt</em> (= geen install-event)
+ of
+ - retargetingcampagnes (wel als retargeting gemarkeerd!, bijvoorbeeld retargeting_is_true), in welk geval <strong>het wordt vastgelegd</strong> in de tabel <strong>`“inapps_retargeting”` (<strong>niet in de</strong> tabel `“install”`!) met `retargeting_conversion_type` als </strong>`“reattribution”`.
+
+Onthoud ook dat "ongeacht het reattributievenster, wanneer een applicatie <strong>via iCloud is geback-upt</strong> en later wordt teruggezet (op hetzelfde of op een ander apparaat), AppsFlyer dat niet als een nieuwe installatie of herinstallatie telt. Een gebruiker die een app vanuit iCloud terugzet, behoudt zijn AppsFlyer ID en attributiedata [<sup>21</sup>](#footnote-21)."
+
+Even over hoe AppsFlyer bijdragers aan een installatie toewijst. Zodra de gebruiker je app voor het eerst opent, start de SDK van AppsFlyer. AppsFlyer raadpleegt dan zijn databases met klikken en vertoningen <em>van alle geïntegreerde partners</em> die voor jouw AppsFlyer-account zijn geactiveerd. Ook stuurt AppsFlyer API-aanroepen naar de SRN’s. Komt er antwoord, dan gebruikt het de advertising_id of meerdere parameters als user agent + IP (voor probabilistische attributie) om toe te schrijven, met deze prioriteiten:
+
+1. Type interactie (een klik weegt zwaarder dan een vertoning)
+2. Attributiemethode (deterministisch weegt zwaarder dan probabilistisch)
+3. Attributievenster (terugkijkperioden voor klik of vertoning)
+
+![Attributieprioriteiten van AppsFlyer](/images/last-click-city/AppsFlyer/7-1.png)
+
+De winnaar wordt de media_source van de installatie; alle andere worden bijdragers.
+
+<strong>Staat de winnaar echter op de lijst met beperkingen</strong> = de media_source is `restricted`, dan worden alle gegevens over bijdragers (assists) aan de installatie gewist. Staat de bijdrager op de lijst met beperkte bronnen, dan is de waarde van het veld null. Niet elke null in de bijdragersdata betekent dus dat er geen bijdrager was.
+
+Een paar woorden over de deterministische en de probabilistische attributiemethode:
+
+- De deterministische methode houdt in dat AppsFlyer de advertising_id die bij de installatie hoort naar alle actieve geïntegreerde netwerken stuurt; meldt een van die netwerken dat die advertising_id van hen is, dan wijst AppsFlyer de installatie aan dat netwerk toe.
+
+- Soms worden er via dat ID geen gegevens over de installatiebron gevonden. AppsFlyer beschikt over een set kenmerken van die installatie, zoals device_id, IP enzovoort, en netwerken kunnen die informatie ook delen. Met de data van de afgelopen 24 uur vergelijkt AppsFlyer per kenmerk de overeenkomsten met de data van de netwerken.
+
+Bijvoorbeeld met de data hieronder:
+
+Kenmerken
+
+AppsFlyer
+
+Netwerk-1
+
+Netwerk-2
+
+IP
+
+<strong>111.111</strong>
+
+111.111
+
+222.222
+
+UserAgent
+
+<strong>123</strong>
+
+234
+
+123
+
+platform
+
+<strong>iOS</strong>
+
+Android
+
+iOS
+
+Netwerk-1 komt op 1 van de 3 overeen met de data van AppsFlyer en Netwerk-2 op 2 van de 3. AppsFlyer schrijft de installatie toe aan Netwerk-2. Het is een heel simpele probabilistische methode, maar AppsFlyer stelt dat het daarmee de media_source van de installatie met 93% kans juist toeschrijft.
+
+```sql
+WITH
+ installs AS (
+   SELECT
+     '2022-03-31 18:03:47 UTC' AS install_time,
+     'install' AS event_name,
+     'googleads' AS media_source,
+     '2022-03-31 17:03:47 UTC' AS contributor_1_touch_time,
+     'twitter' AS contributor_1_media_source,
+     '2022-03-31 16:03:47 UTC' AS contributor_2_touch_time,
+     'mobtop' AS contributor_2_media_source,
+     '2022-03-31 15:03:47 UTC' AS contributor_3_touch_time,
+     'organic' AS contributor_3_media_source,
+     '111-222' AS appsflyer_id,
+     'aaa111-bbb111' AS advertising_id
+ UNION ALL
+   SELECT '2022-03-30 18:05:47 UTC', 'install', 'organic', null, null, null, null, null, null, '333-444', 'bbb222-ccc222'
+ UNION ALL
+   SELECT '2022-03-29 17:06:50 UTC', 'install', 'facebook', '2022-03-28 15:06:50 UTC', 'mobtop', null, null, null, null, '555-666', 'ccc555-ddd555'
+ UNION ALL
+ --must be deleted due to fraudulent install
+   SELECT '2022-03-29 17:07:50 UTC', 'install', 'fraudcpa', null, null, null, null, null, null, '777-888', 'eee777-fff777'
+ UNION ALL
+ --media_source will be changed due to fraudulent install on organic
+   SELECT '2022-03-29 17:08:50 UTC', 'install', 'fraudcpa', null, null, null, null, null, null, '999-100', 'ggg999-iii999'
+ UNION ALL
+ --media_source will be changed due to fraudulent install on contributor1
+   SELECT '2022-03-29 18:08:50 UTC', 'install', 'fraudcpa', '2022-03-29 15:00:50 UTC', 'goodcpa', null, null, null, null, '100-200', 'jjj100-kkk100'
+ )
+
+SELECT
+   *
+FROM installs
+```
+
+![Attributie](/images/last-click-city/AppsFlyer/8.png)
+
+### Post-Attribution Installs
+
+Een van de tabellen van Protect360 geeft de juiste media_source wanneer het de huidige als frauduleus beschouwt.
+
+<strong>Onthoud:</strong> "Protect360 voert detectie na attributie uit <strong>gedurende de kalendermaand van de installatie en tot en met de zevende dag van de maand erna</strong>. Voor installaties in november controleert Protect360 dus tot 7 december op fraude [<sup>22</sup>](#footnote-22)."
+
+```sql
+WITH
+ post_attribution_installs AS (
+   SELECT
+     '777-888' AS appsflyer_id,
+      NULL AS rejected_reason_value
+ UNION ALL
+   SELECT '999-100', 'organic'
+ UNION ALL
+   SELECT '100-200', 'contributor1'
+ )
+
+SELECT
+   *
+FROM post_attribution_installs
+```
+
+![Post-Attribution Installs](/images/last-click-city/AppsFlyer/9.png)
+
+### In-apps (events)
+
+<strong>Onthoud:</strong> retargetingevents worden dubbel toegeschreven. Events uit retargetingcampagnes worden namelijk óók aan de installatiecampagne van dat appsflyer_id toegeschreven. Het gevolg is dubbele events: de ene staat in de tabel in-apps (events), de andere in inapps_retargeting (events). Het verschil is dat in de tabel in-apps het veld `is_primary_attribution = false` is voor een event uit een retargetingcampagne [<sup>23</sup>](#footnote-23). Daarom filteren we events met die waarden eruit.
+
+```sql
+inapps AS (
+   SELECT
+     '2022-03-31 18:02:47 UTC' AS install_time,
+     'content_view' AS event_name,
+     '2022-03-31 18:06:02 UTC' AS event_time,
+     'googleads' AS media_source,
+     TRUE AS is_primary_attribution,
+     '111-222' AS appsflyer_id,
+     null AS customer_user_id
+ UNION ALL
+   SELECT '2022-03-31 18:02:47 UTC', 'registation', '2022-03-31 18:09:47 UTC', 'googleads', TRUE, '111-222', '111'
+ --double_attribution for '111-222'
+ UNION ALL
+   SELECT '2022-03-31 18:02:47 UTC', 'login', '2022-04-01 20:07:02 UTC', 'googleads', FALSE, '111-222', '111'
+ --
+ UNION ALL
+   SELECT '2022-03-30 18:05:47 UTC', 'content_view', '2022-03-30 18:07:47 UTC', 'organic', TRUE, '333-444', '333'
+ UNION ALL
+   SELECT '2022-03-29 17:06:47 UTC', 'content_view', '2022-03-29 17:08:50 UTC', 'facebook', TRUE, '555-666', null),
+
+SELECT
+   *
+FROM inapps
+```
+
+![In-apps (events)](/images/last-click-city/AppsFlyer/10.png)
+
+We hebben de installatietijd van appsflyer_id `111-222` in deze tabel vroeger gezet dan in de installatietabel voor dezelfde gebruiker. Waarom?
+
+De eerste mogelijke oorzaak is deze:
+
+1. Soms verschilt de installatietijd in de tabel `installs` van die in `inapps`. We moeten er dan van uitgaan dat er een `“install”`-event vóór alle andere events ligt. Dat is helemaal normaal. AppsFlyer doet dat vanwege afwijkend gedrag rond de installatie.
+
+Andere mogelijke oorzaken:
+
+1. Af en toe zijn er meerdere installatiebronnen voor één `appsflyer_id` (om dezelfde reden als in punt 1 hierboven).
+2. Soms zijn er meerdere appsflyer_id’s voor één user_id (`customer_user_id`), doordat dat gebruikers-ID je app twee keer heeft geïnstalleerd. <strong>Elke installatie initialiseert een nieuw `appsflyer_id`!</strong> Nogmaals: een kleine niet-ingelogde zone is een must om complete data over de gebruiker te krijgen!
+3. Soms zijn er meerdere user_id’s (`customer_user_id`) voor één `appsflyer_id`, omdat de gebruiker zich meerdere keren heeft geregistreerd.
+
+### Clicks_Retargeting
+
+Dit zijn klikken op retargetingadvertenties <strong>maar zonder de SRN’s</strong> als Google, Facebook enzovoort. Onthoud: heeft een gebruiker al opnieuw contact gehad met je app maar klikt hij toch op je retargetingadvertentie, dan komen die klikken in de tabel "click_retargeting". En klikken gebruikers op een retargetingadvertentie zonder je app te openen, dan staan die klikken er ook in.
+
+```sql
+WITH
+ clicks_retargeting AS (
+   SELECT
+       '2022-04-01 21:03:02 UTC' AS event_time,
+       'click' AS event_name,
+       'email' AS media_source,
+       'aaa111-bbb111' AS advertising_id
+   UNION ALL
+    SELECT '2022-03-31 08:15:23 UTC', 'click', 'google_retarg', 'bbb222-ccc222'
+ )
+
+SELECT
+   *
+FROM clicks_retargeting
+```
+
+![Clicks_Reatargeting](/images/last-click-city/AppsFlyer/11.png)
+
+### In-apps_Retargeting (events)
+
+1. Deze tabel bevat de eventdata van retargetingcampagnes, inclusief SRN’s. Het belangrijkste event is dat van het openen van de app. (In ons geval is dat `“content_view”`.) De retargetingcampagne wordt aan dat event toegeschreven. Stel dat alleen `“purchase”` naar AppsFlyer gaat. Dat event komt waarschijnlijk veel minder vaak voor dan andere mogelijke interacties in je app, en klikt de gebruiker op je retargetingadvertentie, komt hij in je app en koopt hij niets, dan <strong>staan er geen data</strong> over dat contact in deze tabel.
+2. Er kunnen ook deze attributie-events zijn: - <em>Re-engagement</em>: staat je app op het apparaat van de gebruiker, dan krijgt de media source die hem tot openen aanzette het krediet <em>van een re-engagement</em>. - <em>Reattributie:</em> <strong>herinstallatie via retargeting</strong>. Nogmaals: verwijdert de gebruiker je app binnen het reattributievenster en installeert hij hem opnieuw via retargetingcampagnes, dan worden alle in-app-events van die gebruiker vastgelegd met `retargeting_conversion_type` als `“reattribution”`. Je kunt het allereerste event van de retargetingcampagne dus omzetten naar "reinstall" wanneer `retargeting_conversion_type` = `“reattribution”`.
+3. Dan nog het scenario met twee retargetingcampagnes voor dezelfde gebruiker. Gaat de gebruiker met een andere retargetingcampagne in zee tijdens het re-engagementvenster van de vorige, en blokkeert geen exclusievenster dat, dan <strong>eindigt het lopende re-engagementvenster (van de vorige campagne) onmiddellijk en begint er een nieuw</strong>. In inapps_retargeting staat dan de laatste (tweede) campagne nadat de gebruiker daarmee in aanraking kwam en de app opende, dus vanaf dat moment gaan de events naar de tweede campagne, tot het nieuwe re-engagementvenster afloopt.
+4. En onthoud dat retargetingevents dubbel worden toegeschreven. Events uit retargetingcampagnes worden namelijk óók aan de installatiecampagne van dat appsflyer_id toegeschreven. Het gevolg is dubbele events: de ene staat in de tabel in-apps (events), de andere in inapps_retargeting (events). Het verschil is dat in de tabel in-apps_retargeting het veld `is_primary_attribution = true` is voor een event uit een retargetingcampagne.
+
+```sql
+WITH
+ inapps_retargeting AS (
+   SELECT
+     'email' AS media_source,
+     '2022-04-01 19:06:02 UTC' AS event_time,
+     'content_view' AS event_name,
+     '111-222' AS appsflyer_id,
+     '111' AS customer_user_id,
+     NULL AS retargeting_conversion_type
+ UNION ALL
+   SELECT 'email', '2022-04-01 20:07:02 UTC', 'login', '111-222', '111', NULL
+ UNION ALL
+   SELECT 'google_retarg', '2022-03-31 09:07:00 UTC', 'content_view', '333-444', '333', 'reattribution'
+ UNION ALL
+   SELECT 'google_retarg', '2022-03-31 09:07:02 UTC', 'registration', '333-444', '333', NULL
+ UNION ALL
+   SELECT 'cpanetwork_retarg', '2022-03-31 10:10:10 UTC', 'content_view', '100-200', NULL, NULL
+ UNION ALL
+   SELECT 'cpanetwork_retarg', '2022-03-31 13:15:10 UTC', 'content_view', '999-100', NULL, NULL
+ ),
+
+SELECT
+   *
+FROM inapps_retargeting
+```
+
+![In-apps_Retargeting (events)](/images/last-click-city/AppsFlyer/12.png)
+
+### Post-Attribution In-app Events
+
+```sql
+WITH
+post_attribution_in_app_events AS (
+   SELECT
+     '2022-03-31 10:10:10 UTC' AS event_time,
+     'content_view' AS event_name,
+     '100-200' AS appsflyer_id,
+     TRUE AS is_retargeting,
+     'organic' AS rejected_reason_value
+ UNION ALL
+   SELECT '2022-03-31 13:15:10 UTC', 'content_view', '999-100', TRUE, NULL
+ )
+
+SELECT
+   *
+FROM post_attribution_in_app_events
+```
+
+![Post-Attribution In-app Events](/images/last-click-city/AppsFlyer/13.png)
+
+### Organic_Uninstalls
+
+Let op: de eventtijd is het moment waarop AppsFlyer vaststelt dat de app verwijderd is, <strong>en niet de verwijdering zelf</strong> [<sup>24</sup>](#footnote-24).
+
+```sql
+WITH
+ organic_uninstalls AS (
+   SELECT
+     'googleads' AS media_source,
+     '2022-04-01 10:09:47 UTC' AS event_time,
+     '333-444' AS appsflyer_id
+ )
+
+SELECT
+   *
+FROM organic_uninstalls
+```
+
+![Organic_Uninstalls](/images/last-click-city/AppsFlyer/14.png)
+
+### Uninstalls
+
+Let op: de eventtijd is het moment waarop AppsFlyer vaststelt dat de app verwijderd is, <strong>en niet de verwijdering zelf</strong>.
+
+```sql
+WITH
+ uninstalls AS (
+   SELECT
+     'googleads' AS media_source,
+     '2022-04-02 18:09:47 UTC' AS event_time,
+     '111-222' AS appsflyer_id
+ )
+
+SELECT
+   *
+FROM uninstalls
+```
+
+![Uninstalls](/images/last-click-city/AppsFlyer/15.png)
+
+### Raw_Data
+
+Nu is het tijd om de data samen te voegen door ze simpelweg te joinen en er een paar eenvoudige bewerkingen op los te laten.
+
+```sql
+raw_data AS
+   (SELECT
+       CASE
+           WHEN true_install_time_by_userid IS NULL THEN true_install_time_by_afid
+           ELSE true_install_time_by_afid
+       END AS true_install_time,
+       *
+    FROM
+       (SELECT
+           FIRST_VALUE(install_time) OVER (PARTITION BY customer_user_id ORDER BY install_time ASC) AS true_install_time_by_userid,
+           FIRST_VALUE(install_time) OVER (PARTITION BY appsflyer_id ORDER BY install_time ASC) AS true_install_time_by_afid,
+           *
+        FROM
+           (SELECT
+             LAST_VALUE(customer_user_id IGNORE NULLS) OVER (PARTITION BY appsflyer_id ORDER BY install_time DESC RANGE BETWEEN UNBOUNDED PRECEDING AND    CURRENT ROW) AS customer_user_id,
+               appsflyer_id,
+               media_source,
+               true_install_source,
+               clicks_media_source,
+               clicks_event_name,
+               clicks_event_time,
+               install_time,
+               contributor_1_media_source,
+               contributor_1_touch_time,
+               contributor_2_media_source,
+               contributor_2_touch_time,
+               contributor_3_media_source,
+               contributor_3_touch_time,
+               clicks_retarg_source,
+               clicks_retarg_event_name,
+               clicks_retarg_event_time,
+               retarg_source,
+               retarg_event_name,
+               retarg_event_time,
+               inapps_media_source,
+               inapps_event_name,
+               inapps_event_time,
+               uninstall_organic_source,
+               uninstall_organic_time,
+               uninstall_nonorg_source,
+               uninstall_nonorg_time
+           FROM
+               (SELECT
+                   DISTINCT
+                   customer_user_id,
+                   --delete fraud installs
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source IS NULL THEN 'delete'
+                       ELSE appsflyer_id
+                   END AS appsflyer_id,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'organic' THEN 'organic'
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor1' THEN contributor_1_media_source
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor2' THEN contributor_2_media_source
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor3' THEN contributor_3_media_source
+                       ELSE media_source
+                   END AS media_source,
+                   true_install_source,
+                   clicks_media_source,
+                   clicks_event_name,
+                   clicks_event_time,
+                   CASE
+                       WHEN install_time_inapp IS NULL THEN install_time_installs
+                       ELSE install_time_inapp
+                   END AS install_time,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor1' THEN NULL
+                       ELSE contributor_1_media_source
+                   END AS contributor_1_media_source,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor1' THEN NULL
+                       ELSE contributor_1_touch_time
+                   END AS contributor_1_touch_time,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor2' THEN NULL
+                       ELSE contributor_2_media_source
+                   END AS contributor_2_media_source,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor2' THEN NULL
+                       ELSE contributor_2_touch_time
+                   END AS contributor_2_touch_time,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor3' THEN NULL
+                       ELSE contributor_3_media_source
+                   END AS contributor_3_media_source,
+                   CASE
+                       WHEN problem_install_afid IS NOT NULL AND true_install_source = 'contributor3' THEN NULL
+                       ELSE contributor_3_touch_time
+                   END AS contributor_3_touch_time,
+                   clicks_retarg_source,
+                   clicks_retarg_event_name,
+                   clicks_retarg_event_time,
+                   --make nulls in retargeting columns if fraud
+                   CASE
+                       WHEN true_retarg_source = 'delete' THEN NULL
+                       WHEN true_retarg_source IS NOT NULL AND true_retarg_source != 'delete' THEN true_retarg_source
+                       ELSE retarg_source
+                   END AS retarg_source,
+                   CASE
+                       WHEN true_retarg_source = 'delete' THEN NULL
+                       ELSE retarg_event_name
+                   END AS retarg_event_name,
+                   CASE
+                       WHEN true_retarg_source = 'delete' THEN NULL
+                       ELSE retarg_event_time
+                   END AS retarg_event_time,
+                   inapps_media_source,
+                   inapps_event_name,
+                   inapps_event_time,
+                   uninstall_organic_source,
+                   uninstall_organic_time,
+                   uninstall_nonorg_source,
+                   uninstall_nonorg_time
+               FROM
+                   (SELECT
+                       inapps.customer_user_id,
+                       installs.appsflyer_id,
+                       installs.media_source,
+                       post_attribution_installs.appsflyer_id AS problem_install_afid,
+                       rejected_reason_value AS true_install_source,
+                       clicks.media_source AS clicks_media_source,
+                       clicks.event_name AS clicks_event_name,
+                       CAST(clicks.event_time AS STRING) AS clicks_event_time,
+                       CAST(installs.install_time AS STRING) AS install_time_installs,
+                       CAST(inapps.install_time AS STRING) AS install_time_inapp,
+                       installs.contributor_1_media_source,
+                       CAST(installs.contributor_1_touch_time AS STRING) AS contributor_1_touch_time,
+                       installs.contributor_2_media_source,
+                       CAST(installs.contributor_2_touch_time AS STRING) AS contributor_2_touch_time,
+                       installs.contributor_3_media_source,
+                       CAST(installs.contributor_3_touch_time AS STRING) AS contributor_3_touch_time,
+                       clicks_retarg.media_source AS clicks_retarg_source,
+                       clicks_retarg.event_name AS clicks_retarg_event_name,
+                       CAST(clicks_retarg.event_time AS STRING) AS clicks_retarg_event_time,
+                       retarg.media_source AS retarg_source,
+                       retarg.event_name AS retarg_event_name,
+                       CAST(retarg.event_time AS STRING) AS retarg_event_time,
+                       fraud_retarg.media_source AS true_retarg_source,
+                       inapps.media_source AS inapps_media_source,
+                       inapps.event_name AS inapps_event_name,
+                       CAST(inapps.event_time AS STRING) AS inapps_event_time,
+                       organic_uninstalls.media_source AS uninstall_organic_source,
+                       CAST(organic_uninstalls.event_time AS STRING) AS uninstall_organic_time,
+                       uninstalls.media_source AS uninstall_nonorg_source,
+                       CAST(uninstalls.event_time AS STRING) AS uninstall_nonorg_time
+                   FROM
+                       (SELECT
+                           appsflyer_id,
+                           advertising_id,
+                           media_source,
+                           install_time,
+                           contributor_1_media_source,
+                           contributor_1_touch_time,
+                           contributor_2_media_source,
+                           contributor_2_touch_time,
+                           contributor_3_media_source,
+                           contributor_3_touch_time
+                       FROM installs
+                       ) AS installs
+                       LEFT JOIN
+                       (SELECT
+                           advertising_id,
+                           media_source,
+                           event_name,
+                           event_time
+                       FROM clicks
+                       ) AS clicks
+                       ON installs.advertising_id = clicks.advertising_id
+                       LEFT JOIN
+                       (SELECT
+                           appsflyer_id,
+                           rejected_reason_value
+                       FROM post_attribution_installs
+                       ) AS post_attribution_installs
+                       ON installs.appsflyer_id = post_attribution_installs.appsflyer_id
+                       LEFT JOIN --add customer_user_id, because all customer_user_id are NULL at installs
+                       (SELECT
+                           FIRST_VALUE (customer_user_id IGNORE NULLS) OVER (PARTITION BY appsflyer_id ORDER BY install_time) AS customer_user_id,
+                           appsflyer_id,
+                           media_source,
+                           install_time,
+                           event_name,
+                           event_time
+                       FROM inapps
+                       WHERE is_primary_attribution = TRUE
+                       ) AS inapps
+                       ON installs.appsflyer_id = inapps.appsflyer_id
+                       LEFT JOIN
+                       (SELECT
+                           advertising_id,
+                           media_source,
+                           event_name,
+                           event_time
+                       FROM clicks_retargeting
+                       ) AS clicks_retarg
+                       ON installs.advertising_id = clicks_retarg.advertising_id
+                       LEFT JOIN --add retarteting campaigns and events name with event_time (as contidition)
+                       (SELECT
+                           customer_user_id,
+                           appsflyer_id,
+                           CONCAT('utm_retargeting=', media_source) AS media_source,
+                           event_time,
+                           CASE
+                             WHEN retargeting_conversion_type = 'reattribution' THEN 'reinstall'
+                             ELSE event_name
+                           END AS event_name
+                       FROM inapps_retargeting
+                       ) AS retarg
+                       ON installs.appsflyer_id = retarg.appsflyer_id
+                       LEFT JOIN
+                       (SELECT
+                           appsflyer_id,
+                           CASE
+                               WHEN rejected_reason_value IS NULL THEN 'delete'
+                               ELSE CONCAT('utm_retargeting=', rejected_reason_value)
+                           END AS media_source,
+                           event_time,
+                           event_name
+                       FROM post_attribution_in_app_events
+                       WHERE is_retargeting IS TRUE
+                       ) AS fraud_retarg
+                       ON retarg.appsflyer_id = fraud_retarg.appsflyer_id
+                       AND retarg.event_time = fraud_retarg.event_time
+                       AND retarg.event_name = fraud_retarg.event_name
+                       LEFT JOIN
+                       (SELECT
+                           appsflyer_id,
+                           IF(media_source IS NULL, 'none', 'none') AS media_source,
+                           event_time
+                       FROM organic_uninstalls
+                       ) AS organic_uninstalls
+                       ON installs.appsflyer_id = organic_uninstalls.appsflyer_id
+                       LEFT JOIN
+                       (SELECT
+                           appsflyer_id,
+                           IF(media_source IS NULL, 'none', 'none') AS media_source,
+                           event_time
+                       FROM uninstalls
+                       ) AS uninstalls
+                       ON installs.appsflyer_id = uninstalls.appsflyer_id
+                   )
+               )
+           )
+           --excluding user with adif = '777-888' AND
+           WHERE (appsflyer_id != 'delete')
+       )
+   )
+
+SELECT
+   *
+FROM raw_data
+```
+
+![Ruwe data](/images/last-click-city/AppsFlyer/17.png)
+
+(Met contributor_2 en de overige kolommen)
+
+### Channels
+
+Nu moeten we de kanalen in één kolom onderbrengen. Daarvoor gebruiken we de functie UNPIVOT.
+
+```sql
+channels AS
+   (SELECT
+       DISTINCT
+       appsflyer_id,
+       customer_user_id,
+       CASE
+           WHEN channel LIKE '%utm_retargeting%' THEN REGEXP_EXTRACT(channel, 'utm_retargeting=([^&]*)')
+           ELSE channel
+       END AS channel,
+       CASE
+           WHEN channel LIKE '%utm_retargeting%' THEN 1
+           ELSE 0
+       END AS is_retarg,
+       true_install_time,
+       CAST(touch_time AS TIMESTAMP) AS touch_time
+   FROM
+       raw_data
+   UNPIVOT ((channel, touch_time)  FOR  channel_time_pair IN
+           ((clicks_media_source, clicks_event_time),
+           (media_source, install_time),
+           (contributor_1_media_source, contributor_1_touch_time),
+           (contributor_2_media_source, contributor_2_touch_time),
+           (contributor_3_media_source, contributor_3_touch_time),
+           (clicks_retarg_source, clicks_retarg_event_time),
+           (inapps_media_source, inapps_event_time),
+           (retarg_source, retarg_event_time),
+           (uninstall_organic_source, uninstall_organic_time),
+           (uninstall_nonorg_source, uninstall_nonorg_time)
+           ))
+   )
+
+SELECT
+*
+FROM channels
+```
+
+![Kanalen](/images/last-click-city/AppsFlyer/18.png)
+
+### Events
+
+Hetzelfde moeten we met de events doen. We kunnen UNPIVOT niet tegelijk op kanalen en events toepassen, want dan krijg je een CROSS JOIN van events met kanalen, wat betekenisloze rijen oplevert.
+
+```sql
+events AS
+   (SELECT
+       DISTINCT
+       appsflyer_id,
+       customer_user_id,
+       event,
+       CAST(time_of_event AS TIMESTAMP) AS time_of_event
+   FROM
+       raw_data
+   UNPIVOT ((event, time_of_event)  FOR  event_time_pair IN
+           ((clicks_event_name, clicks_event_time),
+           (media_source, install_time),
+           (clicks_retarg_event_name, clicks_retarg_event_time),
+           (inapps_event_name, inapps_event_time),
+           (retarg_event_name, retarg_event_time)
+           ))
+   )
+
+SELECT
+*
+FROM events
+```
+
+![Events](/images/last-click-city/AppsFlyer/Picture1.png)
+
+### Klantreis
+
+De volgende stap is alles samenvoegen, een `“event”` voor de installatie maken op basis van de timestamp en sommige kanalen omzetten naar `“direct/none”`, zoals we eerder voorstelden.
+
+```sql
+user_journey AS
+   (SELECT
+       appsflyer_id,
+       customer_user_id,
+       CASE
+           WHEN LAG(channel) OVER (PARTITION BY appsflyer_id, customer_user_id, is_retarg ORDER BY touch_time ASC ) = channel
+               AND event_name = 'install' THEN channel
+           WHEN LAG(channel) OVER (PARTITION BY appsflyer_id, customer_user_id, is_retarg ORDER BY touch_time ASC ) = channel
+               AND event_name IS NOT NULL THEN 'direct/none'
+           ELSE channel
+       END AS channel,
+       touch_time,
+       --or leave it as null if you wish
+       --event_name
+       CASE WHEN
+           event_name IS NULL THEN 'click'
+           ELSE event_name
+       END AS event_name
+       FROM(
+           SELECT
+               appsflyer_id,
+               customer_user_id,
+               channel,
+               is_retarg,
+               touch_time,
+               CASE
+                   --where can not be events before install!
+                   WHEN CAST(true_install_time AS TIMESTAMP) > CAST(touch_time AS TIMESTAMP) THEN NULL
+                   --install event
+                   WHEN CAST(true_install_time AS TIMESTAMP) = touch_time THEN 'install'
+                   WHEN channel = 'none' THEN 'uninstall'
+                   WHEN event = 'click' THEN NULL
+                   ELSE event
+               END AS event_name
+           FROM
+               (SELECT
+                   channels.appsflyer_id,
+                   channels.customer_user_id,
+                   channel,
+                   is_retarg,
+                   true_install_time,
+                   touch_time,
+                   event
+               FROM
+                   (SELECT
+                       *
+                   FROM channels) AS channels
+                   LEFT JOIN
+               (SELECT
+                   *
+           FROM events) AS events
+           ON channels.appsflyer_id = events.appsflyer_id
+           AND channels.customer_user_id = events.customer_user_id
+           AND channels.touch_time = events.time_of_event
+           ORDER BY channels.appsflyer_id, touch_time)
+       )
+   )
+
+SELECT
+*
+FROM user_journey
+ORDER BY appsflyer_id, customer_user_id, touch_time ASC
+```
+
+![Klantreis](/images/last-click-city/AppsFlyer/19.png)
+
+### Conversiepaden
+
+Nu maken we van `“install”` de conversie (je kunt dat bijvoorbeeld veranderen in de registratie):
+
+```sql
+conversion_paths_by_user AS
+   (SELECT
+       appsflyer_id,
+       customer_user_id,
+       channel,
+       event_name
+   FROM
+       (SELECT
+           *,
+           --MIN = first interaction with desired event_name
+           MIN(CASE WHEN event_name = 'install' THEN touch_number END) OVER (PARTITION BY appsflyer_id, customer_user_id) AS conversion
+       FROM
+           (SELECT
+               *,
+               ROW_NUMBER() OVER (PARTITION BY appsflyer_id, customer_user_id) AS touch_number
+           FROM user_journey)
+       )
+   WHERE touch_number <= conversion
+   )
+
+SELECT
+   *
+FROM conversion_paths_by_user
+```
+
+![Conversiepaden](/images/last-click-city/AppsFlyer/20.png)
+
+Dat ziet er mooi uit, maar zoals gezegd: <strong>er kunnen extra kanalen zijn die hier niet in staan!</strong>
+
+### Multi-channel trechter
+
+Dit is ons eindresultaat:
+
+```sql
+multi_channel_funnel AS (
+   SELECT
+       multi_channel_funnel,
+       COUNT(multi_channel_funnel) AS count
+   FROM
+       (SELECT
+           ARRAY_TO_STRING(multi_channel_funnel, '->') AS multi_channel_funnel
+       FROM
+           (SELECT
+               appsflyer_id,
+               customer_user_id,
+               ARRAY_AGG(channel) AS multi_channel_funnel
+           FROM conversion_paths_by_user
+           GROUP BY 1, 2)
+       )
+   GROUP BY 1)
+
+SELECT
+   *
+FROM multi_channel_funnel
+```
+
+![Multi-channel trechter](/images/last-click-city/AppsFlyer/21.png)
+
+### Query’s
+
+Hier staat de [query met voorbeelddata](https://github.com/SergeyMatrosov/AppsFlyer_Multi_Channel_Funnel/blob/main/AppsFlyerMultiFunnel_20221115.md), die je eenvoudig kunt omschrijven naar je echte data. Pas zo nodig de tabelnamen aan en kies de periode. Dat is alles. We hopen dat je er wat aan hebt. Schrijf ons gerust als je advies wilt.
+
+<p id="footnote-1"><sup>1</sup> Die je uiteraard tot één geheel kunt combineren.</p>
+
+<p id="footnote-2"><sup>2</sup> Let op: met eigen unieke domeinen of kortingscodes kun je ook sommige offline advertenties meten.</p>
+
+<p id="footnote-3"><sup>3</sup> [https://support.appsflyer.com/hc/en-us/articles/209680773-Raw-data-reporting-overview#user-journey-report-availability](https://support.appsflyer.com/hc/en-us/articles/209680773-Raw-data-reporting-overview#user-journey-report-availability)</p>
+
+<p id="footnote-4"><sup>4</sup> We gebruiken NULL als synoniem.</p>
+
+<p id="footnote-5"><sup>5</sup> Dat betekent ook dat je ruwe klik- en vertoningsdata niet kunt vergelijken met de data uit het advertentieaccount van de SRN: dat kan alleen met AppsFlyer-rapporten als Overview, binnen de eigen interface.</p>
+
+<p id="footnote-6"><sup>6</sup> Hetzelfde geldt voor de tabel met vertoningen. Die gebruiken we niet, omdat vertoningsdata ook voor het web beperkt zijn.</p>
+
+<p id="footnote-7"><sup>7</sup> [https://support.appsflyer.com/hc/en-us/articles/360006868017-Raw-data-content-restriction-media-source-or-user-identifiers](https://support.appsflyer.com/hc/en-us/articles/360006868017-Raw-data-content-restriction-media-source-or-user-identifiers) – Facebook, TikTok, Twitter, Roku.</p>
+
+<p id="footnote-8"><sup>8</sup> [https://support.appsflyer.com/hc/en-us/articles/4409322107537-Bulletin-Action-required-Get-Facebook-raw-data-using-Google-Install-Referrer](https://support.appsflyer.com/hc/en-us/articles/4409322107537-Bulletin-Action-required-Get-Facebook-raw-data-using-Google-Install-Referrer)</p>
+
+<p id="footnote-9"><sup>9</sup> Let op: klikken en vertoningen zijn ook engagements.</p>
+
+<p id="footnote-10"><sup>10</sup> Stuur je een server-to-server-event, vergeet dan niet de parameter appsflyer_id mee te geven voor een correcte attributie.</p>
+
+<p id="footnote-11"><sup>11</sup> Je betaalt wanneer de gebruiker de app opent na een klik op de retargetingcampagne. Alle volgende keren openen worden niet in rekening gebracht.</p>
+
+<p id="footnote-12"><sup>12</sup> Alleen voor installatiecampagnes!</p>
+
+<p id="footnote-13"><sup>13</sup> Er is geen andere identificatie om dit te doen.</p>
+
+<p id="footnote-14"><sup>14</sup> [https://support.appsflyer.com/hc/en-us/articles/209680773--raw%20data-reports-available-#reporting-tools%E2%80%94characteristics-and-features](https://support.appsflyer.com/hc/en-us/articles/209680773--raw%20data-reports-available-#reporting-tools%E2%80%94characteristics-and-features)</p>
+
+<p id="footnote-15"><sup>15</sup> Ontbreken er tabellen, kijk dan naar je datastromen vanuit [Data Locker](https://support.appsflyer.com/hc/en-us/articles/4410643856657).</p>
+
+<p id="footnote-16"><sup>16</sup> [https://support.appsflyer.com/hc/en-us/articles/207040506-Assisted-Installs#assisted-installs](https://support.appsflyer.com/hc/en-us/articles/207040506-Assisted-Installs#assisted-installs).</p>
+
+<p id="footnote-17"><sup>17</sup> Waarom AppsFlyer het zo noemt is lastig te zeggen, maar je kunt het behandelen als een `“true_media_source”`.</p>
+
+<p id="footnote-18"><sup>18</sup> [https://support.appsflyer.com/hc/en-us/articles/208387843#data-fields-dictionary](https://support.appsflyer.com/hc/en-us/articles/208387843#data-fields-dictionary)</p>
+
+<p id="footnote-19"><sup>19</sup> Weet je nog hoe je verschillen tussen klikken in Google Ads en websessies controleert? Dat is makkelijk, want je hebt een referrer in de ruwe data van Google Analytics. Bij apps kan dat niet, en niet alleen omdat de stores geen informatie met je delen: bij AppsFlyer is het net zo! Helaas rest je alleen vertrouwen.</p>
+
+<p id="footnote-20"><sup>20</sup> [https://support.appsflyer.com/hc/en-us/articles/115002587066-Re-attribution-window-explained](https://support.appsflyer.com/hc/en-us/articles/115002587066-Re-attribution-window-explained)</p>
+
+<p id="footnote-21"><sup>21</sup> [https://support.appsflyer.com/hc/en-us/articles/115002587066-Re-attribution-window-explained#ios-app-restored-from-icloud-backup](https://support.appsflyer.com/hc/en-us/articles/115002587066-Re-attribution-window-explained#ios-app-restored-from-icloud-backup)</p>
+
+<p id="footnote-22"><sup>22</sup> [https://support.appsflyer.com/hc/en-us/articles/360015179337-Protect360-raw-data-reports#raw-data-availability-by-tool-type](https://support.appsflyer.com/hc/en-us/articles/360015179337-Protect360-raw-data-reports#raw-data-availability-by-tool-type)</p>
+
+<p id="footnote-23"><sup>23</sup> [https://support.appsflyer.com/hc/en-us/articles/360016371077-Double-attribution-of-retargeting-events](https://support.appsflyer.com/hc/en-us/articles/360016371077-Double-attribution-of-retargeting-events)</p>
+
+<p id="footnote-24"><sup>24</sup> [https://support.appsflyer.com/hc/en-us/articles/4408933557137#overview%C2%A0](https://support.appsflyer.com/hc/en-us/articles/4408933557137#overview%C2%A0)</p>

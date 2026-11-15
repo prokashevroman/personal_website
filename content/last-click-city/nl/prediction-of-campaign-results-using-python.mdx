@@ -1,0 +1,63 @@
+---
+title: "Campagneresultaten voorspellen met Python."
+slug: "prediction-of-campaign-results-using-python"
+date: "2020-06-14"
+description: "Campagneresultaten voorspellen met Python."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/prediction-of-campaign-results-using-python.html"
+thumbnail: "/images/last-click-city/For_index_page_26.png"
+excerptLead: "Een van de uitdagingen voor online marketeers zijn de verwachte resultaten van betaalde campagnes."
+excerpt: "Het antwoord daarop is vaak een mediaplan op basis van ervaring, vakkennis en een snelle, oppervlakkige analyse van de branche. Prima, maar niet genoeg, want het geeft geen concreet beeld van de bandbreedte aan verwachtingen."
+---
+
+<strong>Een van de uitdagingen voor online marketeers zijn de verwachte resultaten van betaalde campagnes. </strong>Het antwoord daarop is vaak een mediaplan op basis van ervaring, vakkennis en een snelle, oppervlakkige analyse van de branche. Prima, maar niet genoeg, want het geeft geen concreet beeld van de bandbreedte aan verwachtingen.
+
+De waarheid is dat mediaplannen je meestal maar één variant van de toekomstige resultaten geven, gebaseerd op een gemiddelde CTR en CR. Geavanceerdere plannen proberen het slechtste en het beste scenario in te schatten, maar ook dat is nog niet genoeg. Veel belangrijker is dat je resultaten hebt voor elke waarde binnen de bandbreedte van die metrieken: het interval dus. Daar komt bij dat digitale marketing, met de nadruk op "digitaal", in de eerste plaats datagedreven werk is. Bovendien moeten we onze ervaring en kennis in exacte cijfers uitdrukken, en daarom hebben online marketeers tegenwoordig ingewikkeldere wiskunde en Python nodig. In dit artikel concentreer ik me op de wiskunde, want de Python-code zelf is heel eenvoudig; de berekeningen eronder niet.
+
+Stel dat je een eenvoudige klantreis op je site hebt: bezoek -> registratie -> betaling/bestelling. Je kent (uit je eigen data of uit benchmarkdata van je Google-contactpersoon) het gedrag van het GDN-campagnetype voor dit product: de CPC ligt bijvoorbeeld rond 1,5 $ ± 1 $, terwijl de CTR tussen 0,3% en 1,5% ligt, met een gemiddelde van 0,6%. We kennen ook de bandbreedte van de CR naar registratie en van de CR naar betaling vanaf registratie. Ja, we vereenvoudigen dit bewust, zodat je je op de kern kunt richten.
+
+We beginnen dus met het antwoord op de vraag die onze strategie bepaalt: hoeveel budget hebben we? Op basis daarvan kunnen we het zoekvolume inschatten (of het aantal vertoningen als het om display gaat) dat we mogelijk kunnen halen.
+
+Stel dat we budget hebben voor displaycampagnes. Uit onze targetinginstellingen leiden we af dat we een volume van 1.000.000 vertoningen mogen verwachten. Hierbij hoort de kanttekening dat onze voorspellingen nauwkeuriger worden naarmate het volume groter is: het oude verhaal over de omvang van je data. 1.000.000 is geen slecht begin.
+
+Even de uitgangsdata op een rij, zodat we hetzelfde beeld hebben:
+
+- Vertoningsvolume – 1.000.000
+- De gemiddelde CPC is 1,5 $. De bandbreedte loopt van 1 $ tot 3 $.
+- De gemiddelde CTR is 0,6%. De bandbreedte loopt van 0,3% tot 1,5%.
+- De gemiddelde CR naar registraties is 5%. De bandbreedte loopt van 2% tot 7%.
+- De gemiddelde CR naar betalingen is 9%. De bandbreedte loopt van 6% tot 12%.
+
+Op naar de code (hier staat de [volledige versie](https://github.com/SergeyMatrosov/Forecast_Advertising_Campaigns_Results/blob/master/Forecast_Advertising_Campaigns_Results.ipynb)):
+
+![CTR-verdeling](/images/last-click-city/Prediction_using_python/CTR_distribution_1.png)
+
+Laten we eens kijken wat we daar programmeren. Om te beginnen gebruikten we bekende bibliotheken als SciPy en Numpy om verdelingen te maken van metrieken als CTR, CPC, CR naar registratie en CR naar betaling. Wat is een verdeling? Een overzicht van alle mogelijke waarden van de data en hoe vaak ze voorkomen. Verdelingen bestaan in verschillende vormen; wij gebruiken hier de uniforme, de bèta- en de normale verdeling. Verdelingen zijn bijzonder nuttig in hoe ze gegeven data beschrijven. De exponentiële verdeling (het continue equivalent van de geometrische) kan bijvoorbeeld laten zien hoe de aantrekkelijkheid (of de kans daarop) van een advertentie dag na dag afneemt na de lancering van je nieuwe creatie:
+
+![Aantrekkelijkheid van advertenties](/images/last-click-city/Prediction_using_python/Ads_attractivenes_2.png)
+
+In onze code helpt de bètaverdeling ons aan een reeks CTR-data waarvan het merendeel rond 5% ligt, met een ondergrens rond 3% en een bovengrens rond 7%. Dat is gebaseerd op de uitgangsdata.
+
+![CTR-verdeling](/images/last-click-city/Prediction_using_python/CTR_distribution_3.jpg)
+
+Ontbreken zulke data, dan zouden we kunnen stellen dat onze CTR waarschijnlijk tussen 0 en 0,20% ligt, en helpt de uniforme verdeling ons verder:
+
+![CTR-verdeling](/images/last-click-city/Prediction_using_python/CTR_distribution_4.jpg)
+
+Verdelingen zijn met andere woorden modellen die de wiskunde en de statistiek hebben ontwikkeld om processen en situaties uit de echte wereld te beschrijven. De kans is groot dat de processen in jouw werk ermee te beschrijven zijn. Ken je de verdelingen, dan kun je al zaken als lopende campagnes en hun resultaten simuleren. De simulatie zelf bestaat uit een reeks pogingen (trials) die ons de verdeling van bezoekers, registraties en betalende gebruikers opleveren.
+
+De afbeeldingen hieronder laten zien dat de berekening van elke metriek vrijwel hetzelfde verloopt, met twee uitzonderingen:
+
+- De CPC, omdat we daarvoor een normale verdeling gebruikten om te laten zien dat de CPC tussen 5 en 10 ligt.
+- De betalende gebruikers. Denk eraan: we berekenen de CR naar betaling op basis van de geregistreerde gebruikers; gemiddeld koopt maar 5% van hen je product.
+
+![CPC-verdeling](/images/last-click-city/Prediction_using_python/CPC_distribution_5.png) ![Verdeling van bezoekers](/images/last-click-city/Prediction_using_python/Visitors_distribution_6.png)
+
+Met zo'n CTR en op basis van 100 pogingen komen we meestal op zo'n ~7000 bezoekers per maand uit, met gemiddeld ~9610 $ aan totale kosten. Je kunt de variabele "trials" aan het begin van het notebook op 1000 zetten voor nauwkeurigere data, maar bedenk wel dat het dan langer duurt om de nieuwe reeks door te rekenen.
+
+Na de bezoekers verloopt het berekenen van registraties en aankopen precies hetzelfde: er komt niets nieuws bij kijken.
+
+![Verdeling van de CR naar registratie](/images/last-click-city/Prediction_using_python/CR_to_reg_distribution_7.png) ![Verdeling van geregistreerde gebruikers](/images/last-click-city/Prediction_using_python/RegUsers_distribution_8.png) ![Verdeling van de CR naar betaling](/images/last-click-city/Prediction_using_python/CR_to_pay_distribution_9.png) ![Aantal betalende gebruikers](/images/last-click-city/Prediction_using_python/Number_of_p_users_10.png)
+
+En dit zijn onze resultaten. Belangrijk om te beseffen: deze pseudovoorspelling berust op één kleine marketingactiviteit gericht op onze gebruikers. Andere inspanningen zoals display-advertenties en remarketing blijven buiten beschouwing, net als de eigenaardigheden van de bron zelf. Hier begint de echte weg naar voorspellingen: de invloed van andere kanalen en van interne en externe factoren op deze activiteit doorrekenen, en een eigen attributiemodel opzetten om de verschillende groeirichtingen te begrijpen. Succes!

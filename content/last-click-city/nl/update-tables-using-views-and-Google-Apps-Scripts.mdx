@@ -1,0 +1,65 @@
+---
+title: "BigQuery: tabellen bijwerken met weergaven en Google Apps Scripts."
+slug: "update-tables-using-views-and-Google-Apps-Scripts"
+date: "2019-06-21"
+description: "BigQuery: tabellen bijwerken met weergaven en Google Apps Scripts."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/update-tables-using-views-and-Google-Apps-Scripts.html"
+thumbnail: "/images/last-click-city/For_index_page_7.png"
+excerptLead: "Stel dat je een grote tabel hebt"
+excerpt: "met ruwe data, bijvoorbeeld uit Google Analytics. Je draait een query om die data te verwerken en krijgt een informatievere tabel terug. De vraag is hoe je die dagelijks bijwerkt en er nieuwe data uit de hoofdtabel aan toevoegt."
+---
+
+<strong>Stel dat je een grote tabel hebt </strong>met ruwe data, bijvoorbeeld uit Google Analytics. Je draait een query om die data te verwerken en krijgt een informatievere tabel terug. De vraag is hoe je die dagelijks bijwerkt en er nieuwe data uit de hoofdtabel aan toevoegt. Je kunt natuurlijk een query inplannen via het menu "Schedule Query" als je Standard SQL gebruikt, maar wat als je query Legacy SQL gebruikt?
+
+Sla je query om te beginnen op als weergave. Mijn advies: geef die dezelfde naam als je tabel, met "_SQL" erachter. Bijvoorbeeld tabel "my_table", weergave "my_table_SQL". Zo staat hij netjes naast je tabel.
+
+Vervolgens moet je de weergave bevragen met Google Scripts. Hier is een stukje code dat de BigQuery API gebruikt:
+
+```javascript
+function UpdateMyTable() {
+
+//put name of your project, where is your table, here
+var projectId = 'you-project';
+
+//put name of dataset, where is your table, here
+var datasetId = 'you_dataset';
+
+//setting destination table name
+var tableId = 'you_table_name';
+var job = {
+configuration: {
+query: {
+//in parenthesis put your dataset name and view
+query: 'SELECT * FROM [you_dataset.you_table_name_SQL]',
+
+destinationTable: {
+    projectId: projectId,
+    datasetId: datasetId,
+    tableId: tableId
+    },
+writeDisposition: "WRITE_APPEND"
+    }
+  }
+};
+
+var queryResults = BigQuery.Jobs.insert(job, projectId);
+var jobId = queryResults.jobReference.jobId;
+
+}
+```
+
+Daarna voeg je er alleen nog een dagelijkse trigger aan toe. Klik op "Current project's triggers":
+
+![De triggers van het project selecteren](/images/last-click-city/Update_the_table/Select_triggers.jpg)
+
+Klik dan op de knop "Add Trigger":
+
+![De trigger toevoegen](/images/last-click-city/Update_the_table/Add_trigger.jpg)
+
+En configureer de trigger:
+
+![De trigger configureren](/images/last-click-city/Update_the_table/Trigger_configuration.jpg)
+
+Veel plezier ermee!

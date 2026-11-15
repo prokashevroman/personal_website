@@ -1,0 +1,135 @@
+---
+title: "Belangrijkste conversiepaden in Google Analytics en BigQuery."
+slug: "top-conversion-paths-in-ga-and-bigquery"
+date: "2019-02-05"
+description: "Belangrijkste conversiepaden in Google Analytics en BigQuery"
+originalUrl: "https://lastclick.city/top-conversion-paths-in-ga-and-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_4.png"
+excerptLead: "De belangrijkste conversiepaden doorgronden"
+excerpt: "kan een cruciaal onderdeel zijn van de analyse van de klantreis en een belangrijke stap naar meer inzicht in hoe marketingkanalen samenwerken. Vooral bij het plannen van marketing- en advertentiebudgetten is het nuttig om de belangrijkste paden naar conversie te kennen."
+---
+
+<strong>De belangrijkste conversiepaden doorgronden kan een cruciaal onderdeel zijn </strong>van de analyse van de klantreis en een belangrijke stap naar meer inzicht in hoe marketingkanalen samenwerken. Vooral bij het plannen van marketing- en advertentiebudgetten is het nuttig om de belangrijkste paden naar conversie te kennen. Weet je niet hoe kanalen elkaar kruisen, dan loop je het risico marketingkanalen zowel te overschatten als te onderschatten, met weggegooid geld of gemiste kansen tot gevolg. Gelukkig zijn er verschillende manieren om de belangrijkste conversiepaden te analyseren; vandaag bespreken we er twee.
+
+<strong>1) Het rapport Belangrijkste conversiepaden in Google Analytics</strong>
+
+Dat rapport vind je onder Conversies -> Multi-channel trechters. Er zijn meerdere manieren om de interacties op het pad weer te geven: standaard zijn dat de MCF-kanalen, maar je kunt ze wijzigen in bronnen, media en kanalen uit de standaard kanaalgroepering en natuurlijk in de interacties vanuit de advertentieplatformen van Google (Google Ads, Display & Video 360 en andere).
+
+![Belangrijkste conversiepaden](/images/last-click-city/Top_conversion_paths/Top_Conversion_Paths.png)
+
+Als conversie kun je transacties, doelen of Floodlights kiezen, als je die hebt ingesteld. Nadeel: er zijn maar 20 doelen (zelfs in GA360).
+
+Conversiesegmenten zijn een prettige functie om de set conversies of conversiepaden die je analyseert af te bakenen. Meer informatie over het conversiesegment vind je via deze [link](https://support.google.com/analytics/answer/1329505?hl=en).
+
+Goed, door naar het interessantere werk: hoe bouw je dit rapport na in BigQuery?
+
+<strong>2) Het rapport Belangrijkste conversiepaden in BigQuery</strong>
+
+Hieronder staat de query waarmee je een basisversie van het rapport Belangrijkste conversiepaden exporteert:
+
+```sql
+SELECT
+    REGEXP_REPLACE(touchpointPath, 'Conversion >.*', 'Conversion') as touchpointPath, COUNT(touchpointPath) AS TOP
+FROM (SELECT
+    GROUP_CONCAT(touchpoint,' > ') AS touchpointPath
+FROM (SELECT
+    *
+FROM (SELECT
+    fullVisitorId,
+    'Conversion' AS touchpoint,
+    (visitStartTime+hits.time) AS timestamp
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2018-10-01'), TIMESTAMP('2018-10-05'))
+WHERE
+    hits.eventInfo.eventAction="Email Submission success")
+    ,
+    (SELECT
+    fullVisitorId,
+    CONCAT(trafficSource.source,'/',trafficSource.medium) AS touchpoint,
+    (visitStartTime+hits.time) AS timestamp
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2018-10-01'), TIMESTAMP('2018-10-05'))
+WHERE
+    hits.hitNumber=1)
+ORDER BY
+    timestamp)
+GROUP BY
+    fullVisitorId
+HAVING
+    touchpointPath LIKE '%Conversion%')
+GROUP BY
+    touchpointPath
+ORDER BY
+    TOP DESC
+```
+
+In dit specifieke voorbeeld proberen we een rapport Belangrijkste conversiepaden na te bouwen waarin de interacties op het pad worden weergegeven door de bijbehorende combinatie van bron en medium (bron/medium-pad), met als conversie een doel op basis van een event. Omdat er in BigQuery geen doelen bestaan, moeten we de voorwaarde van het doel in de query zelf nabouwen: hits.eventInfo.eventAction="Email Submission success".
+
+We beginnen met twee subquery's: in de eerste selecteren we de conversies, in de tweede de combinaties van bron en medium die de stappen op weg naar de gekozen conversie vormen.
+
+Daarna gebruiken we de functie GROUP_CONCAT om de contactmomenten aan elkaar te rijgen tot gestructureerde gebruikerspaden, en selecteren we alleen de paden die de betreffende conversie bevatten: `HAVING touchpointPath LIKE '%Conversion%'.`
+
+En tot slot sluiten we de stappen ná de conversie uit (omdat we nu alleen de paden naar de conversie willen beoordelen); dat doen we met de functie REGEXP_REPLACE, door simpelweg alles achter de deelstring "Conversion >" te verwijderen. Zo behandelen we paden met en zonder vervolgstappen na de conversie als hetzelfde.
+
+Laten we eens kijken naar een paar mooie dingen die BigQuery wél kan en de interface van Google Analytics niet.
+
+Om te beginnen heb je meer vrijheid in de stappen: in de interface van Google Analytics kun je alleen de stappen kiezen die Google voorstelt, terwijl je in BigQuery veel meer soorten events, interacties of dimensies kunt pakken. De eerste mogelijkheid is om `CONCAT(trafficSource.source,'/',trafficSource.medium)` te vervangen door iets anders, bijvoorbeeld trafficSource.campaign of device.browser (ja, een "browserpad" klinkt een beetje raar, maar het laat zien hoeveel flexibeler de GA-data worden via BigQuery). Het nadeel van deze basisaanpak is dat je hem niet kunt gebruiken met de rijen uit "hits" en de geneste velden daarin. Bekijk de query waarmee je de paden met de "hits"-velden opbouwt:
+
+```sql
+SELECT
+    REGEXP_REPLACE(touchpointPath, 'Conversion >.*', 'Conversion') as touchpointPath, COUNT(touchpointPath) AS TOP
+FROM (SELECT
+    GROUP_CONCAT(touchpoint,' > ') AS touchpointPath
+FROM (SELECT
+    fullVisitorId,
+    touchpoint,
+    (visitStartTime+hits.time) AS timestamp
+FROM (SELECT
+    fullVisitorId,
+    'Conversion_submit' AS touchpoint,
+    visitStartTime, hits.time
+FROM
+    ([pro-tracker-id.ga_sessions_])
+WHERE
+    hits.eventInfo.eventAction="Email Submission success")
+    ,
+    (SELECT
+    fullVisitorId,
+    hits.page.pagePath as touchpoint,
+    visitStartTime, hits.time
+FROM
+    (FLATTEN([pro-tracker-id.ga_sessions_],hits))
+WHERE
+    hits.hitNumber=1)
+ORDER BY
+    timestamp)
+GROUP BY
+    fullVisitorId
+HAVING
+    touchpointPath LIKE '%Conversion_submit%')
+GROUP BY
+    touchpointPath
+ORDER BY
+    TOP DESC
+```
+
+In deze query gebruiken we de waarde van het veld hits.page.pagePath als stappen op weg naar de conversie, maar dat kan alleen als we de data uit de hits-rij platslaan. Meer informatie over de functie flatten vind je [hier](https://cloud.google.com/bigquery/docs/legacy-nested-repeated). Let er ook op dat de definitie van de timestamp in dit geval een niveau omhooggaat in de hiërarchie van de query.
+
+Nog een sterk punt is dat je meer dan één conversie of interactie aan het pad kunt toevoegen. Misschien wil je bijvoorbeeld de paden naar de conversies zien én weten of er in die paden vóór of na de conversie nog een bepaald ander event zat. Zoiets als dit:
+
+![Geavanceerd conversiepad](/images/last-click-city/Top_conversion_paths/Advanced_Conversion_Path.png)
+
+Daarvoor voeg je nog een subquery met contactmomenten toe, gescheiden door een komma, en pas je de WHERE-voorwaarde aan:
+
+```sql
+SELECT
+    fullVisitorId,
+    'Conversion' AS touchpoint,
+    (visitStartTime+hits.time) AS timestamp
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2018-10-01'), TIMESTAMP('2018-10-05'))
+WHERE
+    hits.eventInfo.eventAction="Email Submission success"
+```
+
+Ik hoop dat je hier iets aan hebt!

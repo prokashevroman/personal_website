@@ -1,0 +1,48 @@
+---
+title: "Verbeterde linkattributie in Google Analytics en Google Tag Manager"
+slug: "enhanced-link-attribution"
+date: "2020-04-08"
+description: "Korte handleiding voor het instellen van de plug-in voor verbeterde linkattributie in Google Analytics en Google Tag Manager"
+originalUrl: "https://lastclick.city/enhanced-link-attribution.html"
+thumbnail: "/images/last-click-city/For_index_page_19.png"
+excerptLead: "Google Analytics biedt geen heatmaps,"
+excerpt: "maar je kunt het gedrag van bezoekers wel analyseren met de Page Analytics-plug-in voor Google Chrome. Page Analytics is geen heatmap, maar laat wel zien hoe de klikken verdeeld zijn over de verschillende links op de pagina die je bekijkt."
+---
+
+<strong>Google Analytics biedt geen heatmaps, </strong>maar je kunt het gedrag van bezoekers wel analyseren met de [Page Analytics-plug-in voor Google Chrome](https://chrome.google.com/webstore/detail/page-analytics-by-google/fnbdnhhicmebfgdgglcdacdapkcihcoh?hl=en). Page Analytics is geen heatmap, maar laat wel zien hoe de klikken verdeeld zijn over de verschillende links op de pagina die je bekijkt. Eenmaal geïnstalleerd en gestart toont de Page Analytics-plug-in deze gegevens: ![Page Analytics-plug-in](/images/last-click-city/Enhanced_Link_Attribution/page_Analytics.jpg)
+
+Om de cijfers van Page Analytics nauwkeuriger te maken moet je verbeterde linkattributie aanzetten in Google Analytics. Dat kan in de Google Analytics-tag zelf of via Google Tag Manager. We bekijken beide opties. Om te beginnen moet je verbeterde linkattributie inschakelen in het beheerpaneel van Google Analytics (sectie "Property-instellingen"):
+
+![Beheerpaneel van GA](/images/last-click-city/Enhanced_Link_Attribution/Admin_panel.png)
+
+Om het vervolgens in de Google Analytics-tag in te stellen, pas je de code op elke pagina aan zodat de plug-in voor verbeterde linkattributie ("linkid") wordt geladen.
+
+Deze code laat zien hoe je de plug-in voor verbeterde linkattributie laadt:
+
+```javascript
+ga('create', 'UA-XXXXX-Y', 'auto');
+ga('require', 'linkid');
+ga('send', 'pageview');
+```
+
+De plug-in is aan te passen. Verbeterde linkattributie onderscheidt links naar dezelfde URL door het ID van het bovenliggende element te controleren, en jij bepaalt hoe ver de plug-in daarbij kijkt.
+
+Dit voorbeeld laat zien hoe je de configuratieopties van de plug-in aanpast:
+
+```javascript
+ga('create', 'UA-XXXXX-Y', 'auto');
+ga('require', 'linkid', {
+  'cookieName': '_ela',
+  'duration': 45,
+  'levels': 5
+});
+ga('send', 'pageview');
+```
+
+"Levels" is de belangrijkste instelling: die vertelt de plug-in hoeveel DOM-niveaus hij maximaal mag controleren. De standaardwaarde is "3".
+
+Verbeterde linkattributie instellen in Google Tag Manager.
+
+Om verbeterde linkattributie in Google Tag Manager aan te zetten ga je naar je variabele met Google Analytics-instellingen, kies je "Meer instellingen" en daarna "Geavanceerde configuratie". Zet "Verbeterde linkattributie inschakelen" op true en klaar. Let op: ook als je alles in GTM regelt, moet ELA nog steeds aanstaan in het beheerpaneel van Google Analytics.
+
+![ELA in Google Tag Manager](/images/last-click-city/Enhanced_Link_Attribution/Google_Tag_Manager.png)

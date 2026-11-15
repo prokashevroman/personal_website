@@ -1,0 +1,84 @@
+---
+title: "Controleren of events afgaan in een Android-app met Firebase/GA4."
+slug: "checking-events-firing-android-firebasega4"
+date: "2021-05-24"
+description: "Controleren of events afgaan in een Android-app met Firebase/GA4."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/checking-events-firing-android-firebasega4.html"
+thumbnail: "/images/last-click-city/For_index_page_32.png"
+excerptLead: "Voordat je je mobiele app gaat adverteren met een Google App-campagne,"
+excerpt: "moet je zeker weten dat Firebase alle conversies van je app registreert die op events zijn gebaseerd. Controleren gaat ongeveer zoals het debuggen van events in Google Tag Manager, maar met iets meer voeten in de aarde: je hebt namelijk een geëmuleerd Android-apparaat nodig dat met Firebase verbonden is."
+---
+
+<strong>Voordat je je mobiele app gaat adverteren met een Google App-campagne, </strong>moet je zeker weten dat Firebase alle conversies van je app registreert die op events zijn gebaseerd. Controleren gaat ongeveer zoals het debuggen van events in Google Tag Manager, maar met iets meer voeten in de aarde: je hebt namelijk een geëmuleerd Android-apparaat nodig dat met Firebase verbonden is.
+
+1\. Installeer om te beginnen [Android Studio](https://developer.android.com/studio).
+
+2\. Start Android Studio en ga naar Configure.
+
+![Android Studio configureren](/images/last-click-city/Android_Events/fb1.png)
+
+3\. Kies AVD Manager, waarbij AVD staat voor Android Virtual Devices.
+
+4\. Kies een apparaat met een voorgeïnstalleerde "Play Store" en klik op de groene pijl (die de actie "Play" aanduidt) in de kolom Action.
+
+![Android Virtual Devices](/images/last-click-city/Android_Events/fb4.png)
+
+4.1. Is er geen geschikt apparaat, klik dan op "Create Virtual Device".
+
+![Android Virtual Devices](/images/last-click-city/Android_Events/fb5.png)
+
+4.2. Kies daarna een apparaat met Play Store om te installeren. (In ons geval: categorie Phone -> Pixel 4.)
+
+![Hardware selecteren in Android Studio](/images/last-click-city/Android_Events/fb6.png)
+
+4.3. Selecteer vervolgens de system image die je wilt downloaden (R in ons geval).
+
+![System image selecteren in Android Studio](/images/last-click-city/Android_Events/fb7.png)
+
+5\. Na een klik op de knop "Play" wordt het apparaat geëmuleerd.
+
+![Geëmuleerd apparaat in Android Studio](/images/last-click-city/Android_Events/fb8.png "w=480")
+
+6\. Ga naar Google Play en installeer je app net zoals je op je eigen telefoon zou doen.
+
+7\. Open daarna de terminal of opdrachtprompt en ga naar <strong>C:\\Users\\JOUWGEBRUIKERSNAAM\\AppData\\Local\\Android\\Sdk\\platform-tools</strong> met dit commando:
+
+```bash
+cd C:\Users\YOURUSERNAME\AppData\Local\Android\Sdk\platform-tools
+```
+
+(meestal zit je al in C:\\Users\\JOUWGEBRUIKERSNAAM\\, dus volstaat cd AppData\\Local\\Android\\Sdk\\platform-tools)
+
+8\. Voer vervolgens deze commando's uit:
+
+```bash
+adb shell setprop debug.firebase.analytics.app YOURAPPID
+```
+
+YOURAPPID is het id van je applicatie in Google Play. Je vindt het op de webpagina van je app in de Play Store. Stel dat ik het id van de app Google Translate wil weten.
+
+[https://play.google.com/store/apps/details?id=com.google.android.apps.translate&hl=en](https://play.google.com/store/apps/details?id=com.google.android.apps.translate&hl=en)
+
+Dit is de pagina. In de URL zie je dat het id "com.google.android.app.translate" is.
+
+Het commando wordt in dit geval dus:
+
+```bash
+adb shell setprop debug.firebase.analytics.app com.google.android.app.translate
+```
+
+9\. Ga daarna naar Firebase of GA4 -> Analytics -> DebugView.
+
+![DebugView van Firebase](/images/last-click-city/Android_Events/fb9.png "w=240")
+
+10\. Start je applicatie in de emulator en controleer of Firebase de events binnenkrijgt.
+
+Events controleren op iOS gaat vrijwel hetzelfde, alleen gebruik je Xcode in plaats van Android Studio en andere commando's om de debugmodus aan te zetten. Geef in Xcode simpelweg dit argument op de opdrachtregel mee:
+
+```bash
+-FIRDebugEnabled
+```
+
+Volg deze [instructies](https://developer.apple.com/documentation/xcode/running-your-app-in-the-simulator-or-on-a-device) om apparaten met iOS te emuleren. Ga daarna naar Firebase om de stroom aan events te bekijken.

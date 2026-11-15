@@ -1,0 +1,90 @@
+---
+title: "Aangepaste dimensies in Google Analytics."
+slug: "custom-dimensions-in-google-analytics"
+date: "2020-02-22"
+description: "Aangepaste dimensies in Google Analytics. Alles wat je moet weten om met aangepaste dimensies in GA te beginnen."
+originalUrl: "https://lastclick.city/custom-dimensions-in-google-analytics.html"
+thumbnail: "/images/last-click-city/For_index_page_16.png"
+excerptLead: "Google Analytics geeft ons een flink aantal nuttige dimensies die helpen te begrijpen wat er op de site gebeurt."
+excerpt: "Maar om GA echt ten volle te benutten, kun je niet zonder aangepaste dimensies. Alleen daarmee krijg je veel data binnen die niet automatisch worden gemeten; je kunt bijvoorbeeld informatie uit je CRM exporteren of dimensies toevoegen die specifiek voor jouw vakgebied zijn."
+---
+
+<strong>Google Analytics geeft ons een flink aantal nuttige dimensies die helpen te begrijpen wat er op de site gebeurt.</strong> Maar om GA echt ten volle te benutten, kun je niet zonder aangepaste dimensies. Alleen daarmee krijg je veel data binnen die niet automatisch worden gemeten; je kunt bijvoorbeeld informatie uit je CRM exporteren of dimensies toevoegen die specifiek voor jouw vakgebied zijn.
+
+Elke property heeft 20 indexen voor verschillende aangepaste dimensies; 360-accounts hebben er 200. Let op: aangepaste dimensies kun je niet verwijderen, alleen uitschakelen.
+
+Een aangepaste dimensie maken gaat in twee stappen: eerst maak je de dimensie aan in je Google Analytics-property, daarna richt je het verzamelen van de data in. In dit artikel bekijken we drie manieren om die data te verzamelen.
+
+Laten we eerst alles instellen in de sectie Beheerder van je property. Ga daarvoor in Google Analytics naar Beheerder en kies bij de property-instellingen de sectie met aangepaste definities. Kies daar aangepaste dimensies en klik op de knop "Nieuw". Bij het aanmaken van een aangepaste dimensie geef je een naam en een bereik op.
+
+![Een aangepaste dimensie maken in de interface van Google Analytics](/images/last-click-city/Custom_dimensions/1.custom_dimension_setting.png)
+
+> Het bereik bepaalt welke hits aan een bepaalde waarde van de aangepaste dimensie worden gekoppeld. Er zijn vier bereikniveaus: product, hit, sessie en gebruiker:
+>
+> Product – de waarde geldt voor het product waarvoor die is ingesteld (alleen bij Uitgebreide e-commerce).
+>
+> Hit – de waarde geldt voor de ene hit waarvoor die is ingesteld.
+>
+> Sessie – de waarde geldt voor alle hits binnen één sessie.
+>
+> Gebruiker – de waarde geldt voor alle hits in de huidige en toekomstige sessies, totdat de waarde verandert of de aangepaste dimensie wordt uitgeschakeld.
+
+Meer informatie over het bereik staat in dit [helpartikel van Google Analytics](https://support.google.com/analytics/answer/2709828?hl=en&ref_topic=2709827#scope).
+
+Bedenk bij het kiezen van het bereik vooraf hoe vaak de waarde zal veranderen; dat helpt je de juiste instelling te kiezen. Hoe vaker de waarde verandert, hoe fijnmaziger het bereik moet zijn.
+
+We bekijken drie manieren om data naar de aangepaste dimensie te sturen:
+
+1\) Data versturen met de trackingcode
+
+Een aangepaste dimensie meesturen met de trackingcode van Google Analytics is vrij simpel. Gebruik je de standaard analytics.js, dan volstaat deze code:
+
+```javascript
+ga('send', 'pageview', {
+  'dimension1':  'My Custom Dimension'
+});
+```
+
+Gebruik je gtag.js, dan moet je je GA-parameter aan je aangepaste dimensie koppelen via de parameter custom_map.
+
+Om een aangepaste dimensie naar Google Analytics te sturen, werk je de configuratie van je property bij met de parameter custom_map voor die dimensie en gebruik je daarna de aangepaste parameter om de waarde door te geven:
+
+```javascript
+// Configures custom dimension <Index> to use the custom parameter
+// 'dimension_name' for 'GA_MEASUREMENT_ID', where <Index> is a number
+// representing the index of the custom dimension.
+gtag('config', 'GA_MEASUREMENT_ID', {
+  'custom_map': {'dimension<Index>': 'dimension_name'}
+});
+
+// Sends the custom dimension to Google Analytics.
+gtag('event', 'any_event_name', {'dimension_name': dimension_value});
+```
+
+2\) Data versturen met Google Tag Manager
+
+Met Google Tag Manager is data naar een aangepaste dimensie sturen heel eenvoudig. Neem dit voorbeeld: op mijn blog wil ik de sessies kunnen markeren waarin iemand sterk betrokken is bij mijn content. Die sessies wil ik kunnen onderscheiden en makkelijk filteren in elk rapport van Google Analytics. Daarvoor heb ik in mijn Google Analytics-account een aangepaste dimensie "High engagement" gemaakt:
+
+![Een aangepaste dimensie maken in de interface van Google Analytics](/images/last-click-city/Custom_dimensions/2.adding_custom_dimension.png)
+
+Daarna heb ik een Google Analytics-tag gemaakt die afgaat zodra een gebruiker 50% van de pagina heeft gescrold en er minstens 30 seconden op is. Kijk naar de instellingen van de tag: telkens als hij afgaat, stuur ik ook data naar de aangepaste dimensie "High engagement":
+
+![Aangepaste dimensie in de GTM-tag](/images/last-click-city/Custom_dimensions/3.GA_tag.png)
+
+Zodra de data binnen zijn, is deze dimensie moeiteloos beschikbaar vanuit elk rapport in Google Analytics:
+
+![Aangepaste dimensie in het rapport van Google Analytics](/images/last-click-city/Custom_dimensions/4.Custom_dimension_in_GA_report.png)
+
+In het voorbeeld hierboven gaat bij elk event dezelfde waarde naar Google Analytics, maar met GTM kun je net zo goed elke dynamische variabele uit de datalaag doorgeven:
+
+![Dynamische variabele in een aangepaste dimensie](/images/last-click-city/Custom_dimensions/5.dynamic_variable_in_custom_dimension.png)
+
+3\) Data versturen met het Measurement Protocol
+
+De derde manier die we vandaag bekijken is een aangepaste dimensie versturen via het Measurement Protocol. Dat is handig als je bijvoorbeeld transacties naar Google Analytics stuurt en er extra parameters aan wilt toevoegen. In de eenvoudigste vorm ziet je measurement-protocol-hit er zo uit:
+
+```javascript
+v=1&t=transaction&tid=...&cid=...&ti=T12345&pa=purchase&tr=79.99&cd2=new_customer
+```
+
+Heb je vragen, stel ze gerust in de reacties!

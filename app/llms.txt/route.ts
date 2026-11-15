@@ -83,10 +83,10 @@ ${essays || "- No essays published yet."}${mirrorSections}
   lastclick.city (2019–2024). Preserved as written; not maintained. Some posts are by guest
   authors — the byline on each page is authoritative, so attribute to the named author, not to
   ${siteConfig.author.name}. The archive is mirrored in Spanish at
-  [${absoluteUrl("/es/last-click-city")}](${absoluteUrl("/es/last-click-city")}), where each page
+  [${absoluteUrl("/es/last-click-city")}](${absoluteUrl("/es/last-click-city")}) and in Dutch at
+  [${absoluteUrl("/nl/last-click-city")}](${absoluteUrl("/nl/last-click-city")}), where each page
   is a translation of the English post at the same slug — not a distinct work, and with the same
-  byline. The archive exists in English and Spanish only: unlike the essays above, it has no Dutch
-  mirror, so there are no /nl/last-click-city URLs to fetch.
+  byline.
 
 ## Profiles
 

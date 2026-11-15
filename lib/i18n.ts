@@ -57,13 +57,13 @@ export const ogLocale: Record<Locale, string> = {
 };
 
 /**
- * The locales the Last Click City archive is mirrored in. The live site is
- * translated in full; the archive is 40 posts of preserved writing and is
- * translated separately, so it lags behind. Anything that builds a hreflang
- * cluster or a language picker has to respect this — pointing Dutch readers at
- * an archive URL that doesn't exist would be a dangling link in every locale.
+ * The locales the Last Click City archive is mirrored in. Kept separate from
+ * `LOCALES` because the archive is 40 posts of preserved writing translated as
+ * its own project, so it can lag behind the live site. Anything that builds a
+ * hreflang cluster or a language picker has to respect this — offering a locale
+ * whose archive doesn't exist would be a dangling link on 45 pages.
  */
-export const ARCHIVE_LOCALES: readonly Locale[] = ["en", "es"];
+export const ARCHIVE_LOCALES: readonly Locale[] = ["en", "es", "nl"];
 
 /** `true` for `/last-click-city` and everything under it. */
 export function isArchivePath(enPath: string): boolean {
@@ -110,6 +110,7 @@ export function localePath(pathname: string, locale: Locale): string {
  */
 const CATEGORY_TITLES: Partial<Record<Locale, Record<string, string>>> = {
   es: { "attribution-models": "Modelos de atribución" },
+  nl: { "attribution-models": "Attributiemodellen" },
 };
 
 /**
@@ -358,9 +359,6 @@ export const t: Record<Locale, Dictionary> = {
         "AI helpt me de tekst te polijsten. Het denkwerk, de observaties en de meningen zijn van mij, en komen voort uit mijn werk binnen marketingteams.",
       translatedNote: "Vertaald uit het Engels met Claude.",
     },
-    // The archive has no Dutch mirror yet (see ARCHIVE_LOCALES). These strings
-    // exist because the dictionary type demands parity, and they mean the shared
-    // archive components are ready the day it is translated.
     archive: {
       bannerBody:
         "Dit is een archief van de blog Last Click City, die van 2019 tot 2024 verscheen op lastclick.city.",

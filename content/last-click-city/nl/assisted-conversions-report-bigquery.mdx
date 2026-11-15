@@ -1,0 +1,106 @@
+---
+title: "Voorbij de grenzen van het rapport Conversies met assistentie, met data op hitniveau uit BigQuery."
+slug: "assisted-conversions-report-bigquery"
+date: "2019-01-19"
+description: "Voorbij de grenzen van het rapport Conversies met assistentie, met data op hitniveau uit BigQuery. De paginadimensie gebruiken in het rapport Conversies met assistentie."
+originalUrl: "https://lastclick.city/assisted-conversions-report-bigquery.html"
+thumbnail: "/images/last-click-city/Assisted_for_index_page_2.png"
+excerptLead: "Conversies met assistentie kunnen een behoorlijk waardevolle metriek zijn"
+excerpt: "in gevallen waarin je wilt bepalen of een stuk content of een online marketingcampagne heeft bijgedragen aan een lang conversiepad. Het rapport Conversies met assistentie kent echter een aantal beperkingen."
+---
+
+<strong>Conversies met assistentie kunnen een behoorlijk waardevolle metriek zijn </strong>in gevallen waarin je wilt bepalen of een stuk content of een online marketingcampagne heeft bijgedragen aan een lang conversiepad. Google definieert conversies met assistentie zo ([Helpartikel van Google Analytics](https://support.google.com/analytics/answer/1665189?hl=en&ref_topic=3205717)):
+
+> Dit is het aantal (en de geldwaarde van de) verkopen en conversies waarbij het kanaal heeft geassisteerd. Verschijnt een kanaal ergens op een conversiepad, behalve als laatste interactie, dan geldt dat als een assistentie voor die conversie. Hoe hoger deze cijfers, hoe belangrijker de assisterende rol van het kanaal.
+
+Het rapport Conversies met assistentie kent echter een aantal beperkingen. Hieronder bekijken we hoe je daar met een BigQuery-export van je Google Analytics-data overheen stapt.
+
+Neem dit voorbeeld: stel dat we willen weten hoeveel conversies met assistentie (in ons geval aankopen) aan een bepaalde pagina zijn toe te schrijven:
+
+![Rapport Conversies met assistentie](/images/last-click-city/Assisted_BigQuery1.1.png)
+
+Willen we de aankopen aan een specifieke pagina toeschrijven, dan kiezen we logischerwijs "Pagina" als primaire dimensie. Maar zo eenvoudig is het niet, en daar zit meteen de eerste beperking. Google staat "Pagina" niet toe als primaire dimensie in dit rapport, maar stelt "URL van landingspagina" voor: de pagina waarlangs bezoekers de site binnenkomen. De conversie wordt dus niet aan een pagina toegeschreven als iemand die pagina bezocht (en daarna kocht) maar via een andere pagina binnenkwam. Omdat we geen keus hebben, moeten we in de interface van Google Analytics "URL van landingspagina" kiezen.
+
+De tweede beperking is de terugkijkperiode: maximaal 90 dagen. Gelukkig bestaan die beperkingen alleen in de interface van Google Analytics. In BigQuery laten we ze moeiteloos achter ons.
+
+Goed, hoe doen we dat precies? Eerst proberen we het rapport in BigQuery na te bouwen. Bekijk de query hieronder:
+
+<strong>Update 18 juli 2020</strong>: in het voorbeeld hieronder wordt Legacy SQL gebruikt. Heb je de implementatie in Standard SQL nodig, dan vind je die [hier.](https://github.com/prokashev/bigquery-sql/blob/master/assisted_conversions_standard_sql.sql)
+
+```sql
+SELECT
+    revenue,
+    hits.transaction.transactionId,
+    MIN(lookback_window) as lookback_window
+FROM (SELECT
+    visitor_ID_pageviews,
+    visitor_ID_purchases,
+    revenue,
+    hits.transaction.transactionId,
+    hit.timestamp_transaction,
+    DATEDIFF(hit.timestamp_transaction,hit.timestamp) as lookback_window
+FROM (SELECT
+    fullVisitorId as visitor_ID_pageviews, visitID, visitNumber, hits.page.pagePath,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime + hits.time/1000),"%Y-%m-%d %H:%M:%S") as hit.timestamp
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2018-09-03'), TIMESTAMP('2018-12-07'))
+WHERE
+    hits.page.pagePath CONTAINS "/page_url/" AND hits.hitNumber = 1
+GROUP BY
+    visitor_ID_pageviews,
+    visitNumber, visitID,
+    hits.page.pagePath,
+    hit.timestamp)
+AS table_with_visits
+INNER JOIN
+(SELECT
+    fullVisitorId as visitor_ID_purchases,
+    totals.totalTransactionRevenue/1000000 AS revenue,
+    hits.transaction.transactionId,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime + hits.time/1000),"%Y-%m-%d %H:%M:%S") as hit.timestamp_transaction
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2018-12-03'), TIMESTAMP('2018-12-07'))
+WHERE
+    totals.transactions > 0
+GROUP BY
+    visitor_ID_purchases,
+    revenue,
+    hits.transaction.transactionId,
+    hit.timestamp_transaction)
+AS table_with_transactions
+ON
+    table_with_visits.visitor_ID_pageviews = table_with_transactions.visitor_ID_purchases
+WHERE
+    hits.transaction.transactionId != 'null' AND hit.timestamp_transaction > hit.timestamp
+ORDER BY
+    revenue)
+WHERE
+    lookback_window < 91
+GROUP BY
+    visitor_ID_pageviews,
+    visitor_ID_purchases,
+    revenue,
+    hits.transaction.transactionId
+```
+
+Kort overzicht van wat we in de query doen:
+
+1\) In de eerste subquery selecteren we de bezoekers van die specifieke pagina. Belangrijk: deze query moet de gebruikers meenemen uit de 90 dagen vóór de periode waarvan we de aankopen willen analyseren. Alleen zo kun je een terugkijkperiode van maximaal 90 dagen nabootsen.
+
+2\) De voorwaarde `hits.number = 1` moet in de subquery staan. Daarmee tellen we alleen binnenkomsten, en precies zo bootsen we de dimensie "URL van landingspagina" na.
+
+3\) De volgende stap is deze subquery via de kolom fullvisitorID koppelen aan de tweede. Die tweede subquery bevat de aankoopdata uit de gekozen periode.
+
+Deze WHERE-voorwaarde is essentieel: `hit.timestamp_transaction > hit.timestamp`, zodat alleen aankopen ná een paginaweergave worden meegenomen. Anders loop je het risico aankopen mee te tellen die vóór het paginabezoek plaatsvonden.
+
+5\) Ook heel belangrijk is `lookback_window < 91`. Daarmee reproduceer je dezelfde grens voor de terugkijkperiode die in de interface van Google Analytics geldt.
+
+En dat is alles wat ervoor nodig is.
+
+Tijdens het lezen over de structuur van de query heb je waarschijnlijk al bedacht hoe je die beperkingen omzeilt, maar laten we ze toch even doornemen.
+
+De eerste beperking (de URL van de landingspagina) los je op door simpelweg de voorwaarde `hits.number = 1` weg te laten. Daarna tellen alle bezoekers van de gekozen pagina mee, niet alleen degenen die er de site mee binnenkwamen. We kunnen dus de dimensie "Pagina" gebruiken die in de interface van Google Analytics niet bestaat.
+
+Ook de tweede beperking, de terugkijkperiode, is snel verholpen: verander gewoon het getal hier: `lookback_window < 91`. Zet het bijvoorbeeld op 100 en je ziet de conversies die één tot honderd dagen na de paginaweergave plaatsvinden. Houd er wel rekening mee dat dit alleen werkt als je tegelijk de periode in de eerste subquery aanpast. In dit voorbeeld moet je 2018-09-03 dus veranderen in 2018-08-24 om de terugkijkperiode naar 100 dagen op te rekken.
+
+<em>Samengevat:</em> we hebben gezien dat je het rapport Conversies met assistentie in BigQuery kunt nabouwen. Sterker nog, we kunnen het flexibeler maken: een paginadimensie toevoegen bijvoorbeeld, of de terugkijkperiode oprekken. Misschien heb je precies die functies nu niet nodig. Maar BigQuery geeft je extra speelruimte ten opzichte van de interface van Google Analytics, en dat komt je analyses en rapportages ten goede, en daarmee het hele proces van marketing beoordelen.

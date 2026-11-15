@@ -1,0 +1,28 @@
+---
+title: "De waarde van UTM-parameters ophalen met SQL."
+slug: "get-the-value-of-utm-parameters-using-sql"
+date: "2021-07-28"
+description: "De waarde van UTM-parameters ophalen met SQL."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/get-the-value-of-utm-parameters-using-sql.html"
+thumbnail: "/images/last-click-city/For_index_page_34.png"
+excerptLead: "HTML parsen met reguliere expressies is een ronduit slecht idee,"
+excerpt: "maar als je een trackingsjabloon voor je advertenties gebruikt, heeft je URL vast keurig gestructureerde UTM-parameters. In dat geval kun je deze methode dus wél gebruiken."
+---
+
+<strong>HTML parsen met reguliere expressies is een ronduit slecht idee, </strong>maar als je een trackingsjabloon voor je advertenties gebruikt, heeft je URL vast keurig gestructureerde UTM-parameters. In dat geval kun je deze methode dus wél gebruiken. Hier is een snelle tip om de waarde van UTM-parameters op te halen met SQL en REGEXP:
+
+Het patroon is '<em>utm_parameter=([^&]\*)</em>'. Het pakt alles vanaf het isgelijkteken '=' na 'parameter' tot aan de ampersand '&'.
+
+![UTM-parameters ophalen met SQL](/images/last-click-city/Get_the_value_using_SQL/с1.JPG)
+
+![UTM-parameters ophalen met SQL](/images/last-click-city/Get_the_value_using_SQL/с2.JPG "w=360")
+
+Het mooie van deze aanpak is dat de volgorde van de UTM-parameters niets uitmaakt. Als we de referrer herschrijven als:
+ <em>this_is_referrer/?&utm_medium=cpc&utm_campaign=TEST&utm_source=google</em>
+ blijft het resultaat van onze query hetzelfde.
+
+Dat betekent dat als iemand de volgorde van de UTM's verandert, bewust of per ongeluk, de query niet aangepast hoeft te worden.
+
+De volledige code staat [hier](https://github.com/SergeyMatrosov/Get_value_of_UTM_parameters_via_SQL/blob/main/GetValue.md).

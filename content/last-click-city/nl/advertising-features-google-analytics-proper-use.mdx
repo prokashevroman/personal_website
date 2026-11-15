@@ -1,0 +1,41 @@
+---
+title: "Advertentiefuncties in Google Analytics: hoe je ze goed gebruikt."
+slug: "advertising-features-google-analytics-proper-use"
+date: "2020-10-17"
+description: "Advertentiefuncties in Google Analytics: hoe je ze goed gebruikt."
+originalUrl: "https://lastclick.city/advertising-features-google-analytics-proper-use.html"
+thumbnail: "/images/last-click-city/For_index_page_31.png"
+excerptLead: "Advertentiefuncties breiden de mogelijkheden van GA flink uit"
+excerpt: "en zijn onmisbaar als je remarketing wilt kunnen doen op je sitebezoekers met data uit Google Analytics. Dit zijn hun belangrijkste voordelen:"
+---
+
+<strong>Advertentiefuncties breiden de mogelijkheden van GA flink uit</strong> en zijn onmisbaar als je remarketing wilt kunnen doen op je sitebezoekers met data uit Google Analytics. Dit zijn hun belangrijkste voordelen:
+
+- Met remarketing via Google Analytics kun je doelgroepen van je sitegebruikers samenstellen en ze relevante advertenties tonen in het Zoek- en Display-netwerk (inclusief de DV360-inventaris voor GA360-gebruikers).
+- Demografische gegevens en interesses in de rapporten van Google Analytics: met de advertentiefuncties aan komen leeftijd, geslacht, affiniteitscategorieën, in-markt-segmenten en overige categorieën beschikbaar in de bijbehorende rapporten (te vinden in de sectie Doelgroep). Die doelgroepkenmerken kun je ook gebruiken bij het maken van segmenten en remarketinglijsten.
+- Dankzij de integraties met Campaign Manager en Display & Video 360 kunnen klanten van Analytics 360 de data uit die bronnen bekijken en analyseren in de interface van Google Analytics (sectie Acquisitie).
+- Met de vertoningsrapporten van het Google Display Netwerk (GDN) kunnen adverteerders meten welk effect niet-geklikte display-vertoningen hebben op het gedrag en de conversies van sitegebruikers.
+
+Vroeger moesten gebruikers de advertentiefuncties apart aanzetten in de sectie Beheerder van Google Analytics. Nu worden ze echter meteen ingeschakeld zodra je Google Signals toestaat.
+
+![Google Signals](/images/last-click-city/Advertising_features/Google_Signals.png)
+
+Let op: de AVG, de CCPA en vergelijkbare wetgeving hebben veel veranderd aan de manier waarop je advertentiefuncties in Google Analytics in de praktijk mag gebruiken. Er zijn beperkingen bij gekomen die meer aandacht vragen voor persoonsgegevens en privacy. De belangrijkste is de plicht om toestemming van de gebruiker te vragen wanneer je zijn gevoelige gegevens gebruikt. Die en andere vereisten staan in een apart [helpartikel van Google Analytics:](https://support.google.com/analytics/answer/2700409?hl=en)
+
+> Je mag gebruikers niet identificeren en niet faciliteren dat persoonlijk identificeerbare informatie wordt samengevoegd met niet-identificeerbare informatie die via een advertentieproduct of -functie van Google is verzameld, tenzij je daarover duidelijk informeert, daarvoor vooraf de uitdrukkelijke (opt-in) toestemming van de gebruiker hebt en een functie van Google Analytics gebruikt die zo'n identificatie of samenvoeging expliciet ondersteunt. Ongeacht de toestemming van gebruikers mag je niet proberen data die Google geaggregeerd rapporteert, weer uit elkaar te halen.
+
+De aanbevolen aanpak is daarom om de advertentiefuncties alleen aan te laten staan voor gebruikers die daar uitdrukkelijk toestemming voor geven. Google Signals stilletjes aan laten staan is tegenwoordig dus geen optie. Een van de manieren om de advertentiefuncties uit te zetten, is dat in Google Tag Manager te doen. Dat gaat met deze instelling:
+
+![allowAdfeatures op false](/images/last-click-city/Advertising_features/allowAdfeatures_false.png)
+
+Deze instelling overschrijft de property-instellingen die in de interface van Google Analytics aanstaan.
+
+Je kunt de advertentiefuncties in Google Tag Manager ook dynamisch instellen en ze pas aanzetten zodra een gebruiker toestemming heeft gegeven.
+
+![allowAdfeatures dynamisch ingesteld](/images/last-click-city/Advertising_features/allowAdfeatures_dynamically_set.png)
+
+In het voorbeeld hierboven houden we AllowAdfeatures op false zolang de toestemming van de gebruiker niet binnen is en via een cookie wordt doorgegeven.
+
+![allowAdfeatures dynamisch ingesteld](/images/last-click-city/Advertising_features/Javascript.png)
+
+Er bestaan trouwens [andere manieren](https://support.google.com/analytics/answer/9050852?hl=en&ref_topic=2611283) om de advertentiefuncties uit te zetten dan via Google Tag Manager, maar ik zou zeggen dat het in GTM doen de voorkeur verdient en het handigst werkt.

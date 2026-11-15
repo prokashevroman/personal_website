@@ -1,0 +1,305 @@
+---
+title: "Eenvoudige attributiemodellen met SQL in BigQuery."
+slug: "simple-attributions-via-sql-in-bigquery"
+date: "2020-05-31"
+description: "Eenvoudige attributiemodellen met SQL in BigQuery."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/simple-attributions-via-sql-in-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_25.png"
+excerptLead: "Een van de belangrijkste redenen dat deze blog naar de ouderwetse attributie “laatste klik” is vernoemd,"
+excerpt: "is dat mijn medepresentator en ik onze marketingloopbaan begonnen toen die attributie — net als andere klassiekers zoals “eerste klik” — de enige was die we konden gebruiken."
+---
+
+<strong>Een van de belangrijkste redenen dat deze blog naar de ouderwetse attributie “laatste klik” is vernoemd, </strong>is dat mijn medepresentator en ik onze marketingloopbaan begonnen toen die attributie — net als andere klassiekers zoals “eerste klik” — de enige was die we konden gebruiken. De naam is dus een soort eerbetoon aan die oude tijd.
+
+Maar niet alle ouderwetse methoden zijn vandaag nog bruikbaar. Deze attributies zijn als een kapotte bril: lastig te gebruiken, maar soms kan het niet anders. Bijvoorbeeld omdat jouw kanalen heel specifiek zijn of omdat je je marketing vanuit verschillende invalshoeken wilt bekijken. Veel marketeers werken tegenwoordig in BigQuery, dus als je daar rapporten met klassieke attributies wilt bouwen, loop je misschien juist hier vast. Laten we dat oplossen!
+
+Voordat we beginnen: we gebruiken hier geen terugkijkperiode. Heb je die wel nodig, bijvoorbeeld bij de laatste klik (het laatste contactmoment) en bedraagt ze 7 dagen, voeg dan dit toe aan de CASE-WHEN-functies: datum van het eerste contactmoment - datum van de conversie &lt; 7 dagen in seconden (604800).
+
+Goed, we kunnen beginnen. De volledige SQL-query staat [hier](https://github.com/SergeyMatrosov/Simple_Attributions_via_SQL_in_BigQuery)
+
+1\. Onze eerste stap is een tabel maken met de eventstroom per gebruiker
+
+![Tabel](/images/last-click-city/Simple_Attribution_Models/Table.png)
+
+```sql
+WITH
+  WebsiteUserStreaming AS (
+  SELECT "11111" AS userid, "2020-01-01" AS time, "blog" AS source, "zero" AS event UNION ALL
+  SELECT "11111", "2020-01-02", "organic", "CONVERSION" UNION ALL
+  SELECT "22222", "2020-01-01", "ppc", "zero" UNION ALL
+  SELECT "22222", "2020-01-02", "blog", "zero" UNION ALL
+  SELECT "22222", "2020-01-03", "organic", "zero" UNION ALL
+  SELECT "22222", "2020-01-04", "ppc", "zero" UNION ALL
+  SELECT "22222", "2020-01-05", "organic", "zero" UNION ALL
+  SELECT "22222", "2020-01-06", "direct", "zero" UNION ALL
+  SELECT "22222", "2020-01-07", "direct", "CONVERSION" UNION ALL
+  SELECT "66666", "2020-01-01", "ppc", "CONVERSION" UNION ALL
+  SELECT "66666", "2020-01-02", "blog", "zero" UNION ALL
+  SELECT "66666", "2020-01-03", "ppc", "zero"),
+```
+
+2\. Daarna moeten we onze query opmaken:
+
+```sql
+FormatedStreaming AS (
+  SELECT
+    userid,
+    UNIX_SECONDS(TIMESTAMP(time)) AS date_in_sec,
+    source,
+    CASE
+      WHEN event = 'zero' THEN 0
+      WHEN event = 'CONVERSION' THEN 1
+  END
+    AS event
+  FROM
+    WebsiteUserStreaming)
+```
+
+3\. Vervolgens controleren we hem:
+
+```sql
+SELECT
+  *
+FROM
+  FormatedStreaming
+```
+
+![Tabel](/images/last-click-city/Simple_Attribution_Models/Table2.png)
+
+Meestal zijn de eventdata per gebruiker ongesorteerd. Omdat we vensterfuncties (WINDOW) gebruiken, hoeft dat ook niet. En doe je het toch, dan is dat geen probleem: gebruik de operator ORDER BY userid, date_in_sec.
+
+Gebruikers kunnen je site meerdere keren per dag bezoeken. Daarom bevatten tabellen met gebruikersevents vaak datums in TIMESTAMP-formaat, en daarom zetten we datums om naar seconden: om de volgorde van de eventstroom van een gebruiker binnen één dag te begrijpen, bijvoorbeeld:
+
+1. 10:00 - de gebruiker vindt onze site organisch
+2. 15:00 - dezelfde gebruiker komt op de site via display-advertenties
+3. 20:00 - dezelfde gebruiker komt op de site vanuit een e-mail
+
+4\. Eindelijk kunnen we onze query’s schrijven.
+
+Laten we beginnen met de attributie op het laatste contactmoment (Last Touch). Om misverstanden te voorkomen: de attributie zelf is de regel of set regels die bepaalt hoe conversies worden toegekend aan de contactmomenten op weg naar de conversie. Last Touch geeft alle waarde aan het laatste punt.
+
+```sql
+--LAST_TOUCH
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN event > 0 AND date_in_sec > LAG(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+    WHEN event > 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+  ELSE
+  'null'
+END
+  AS last_touch_attribution,
+FROM
+  FormatedStreaming
+```
+
+![Laatste contactmoment](/images/last-click-city/Simple_Attribution_Models/Last_touch.png)
+
+Het laatste niet-directe contactmoment (Last Non-Direct Touch) geeft ook alle waarde aan het laatste contactmoment, maar is dat laatste “direct”, dan gaat alle waarde naar het kanaal vóór “direct”.
+
+```sql
+--LAST_TOUCH_NON_DIRECT
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN event > 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+    WHEN event = 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN 'null'
+    WHEN event = 0 AND LAG(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN 'null'
+    WHEN SUM(event) OVER (PARTITION BY userid) > 0 AND date_in_sec < LAST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+    AND LEAD(source) OVER (PARTITION BY userid ORDER BY date_in_sec) = 'direct' AND source != 'direct' THEN '1'
+    WHEN event > 0 AND date_in_sec = LAST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AND source != 'direct' THEN '1'
+  ELSE
+  'null'
+END
+  AS last_non_direct,
+FROM
+  FormatedStreaming
+```
+
+![Laatste niet-directe contactmoment](/images/last-click-city/Simple_Attribution_Models/Last_non_direct.png)
+
+Maar wacht, hoe zit het met userid ‘66666’? Waarom krijgt ‘ppc’ de waarde? Klopt, dat is niet het laatste punt in het pad van de gebruiker, maar wel het laatste in het conversiepad. Kijk maar naar onze eerste tabel hierboven!
+
+Het eerste contactmoment (First Touch) is ook tamelijk eenvoudig: alle waarde gaat naar het eerste kanaal.
+
+```sql
+--FIRST_TOUCH
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN MAX(event) OVER (PARTITION BY userid) = 1 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+  ELSE
+  'null'
+END
+  AS first_touch_attribution
+FROM
+  FormatedStreaming
+```
+
+![Eerste contactmoment](/images/last-click-city/Simple_Attribution_Models/First_touch.png)
+
+Attributie op elk contactmoment (Any Touch) komt weinig voor, maar soms heb je het nodig om een kanaal uit de mix of de mix zelf te beoordelen, zonder de precieze impact te kennen maar wetend dat het cruciaal is in je conversiepad. Is je aankoopcyclus bijvoorbeeld lang, zeg zo’n 90 dagen, en lezen je klanten van dag 1 tot dag 90 je blogartikelen, dan geef je 100% waarde aan elke interactie met de blog. Ja, in het voorbeeld hieronder krijgen alle andere kanalen ook 100%, maar in het rapport kun je filteren en alleen de blog bekijken om zijn impact te zien. Even voor de duidelijkheid: een attributiemodel meet geen conversies, het beoordeelt marketinginspanningen. Daarom kun je in een Any Touch-rapport x10 of x100 “conversies” zien; dat zijn geen conversies maar toegekende waarde.
+
+```sql
+--ANY TOUCH
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN MAX(event) OVER (PARTITION BY userid) = 1 THEN '1'
+  ELSE
+  'null'
+END
+  AS any_touch_attribution
+FROM
+  FormatedStreaming
+```
+
+![Elk contactmoment](/images/last-click-city/Simple_Attribution_Models/Any_touch.png)
+
+Wil je alleen waarde toekennen aan elk contactmoment met de blog wanneer er een conversie is, pas dan simpelweg de regels in CASE WHEN aan:
+
+```sql
+--ALL CREDIT TO BLOG ONLY
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN MAX(event) OVER (PARTITION BY userid) = 1 AND source = 'blog' THEN '1'
+  ELSE
+  'null'
+END
+  AS blog_only
+FROM
+  FormatedStreaming
+```
+
+![Alle waarde naar de blog](/images/last-click-city/Simple_Attribution_Models/All_credit_to_blog.png)
+
+Je kunt regels ook combineren: Last Touch + telkens waarde aan de blog als die in het conversiepad zat.
+
+```sql
+--BLOG + LAST TOUCH
+SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN MAX(event) OVER (PARTITION BY userid) = 1 AND source = 'blog' THEN '1'
+    WHEN event > 0 AND date_in_sec > LAG(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+    WHEN event > 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) THEN '1'
+  ELSE
+  'null'
+END
+  AS blog_and_last
+FROM
+  FormatedStreaming
+```
+
+![Blog en laatste contactmoment](/images/last-click-city/Simple_Attribution_Models/Blog_and_last.png)
+
+Dan nu de attributie met tijdsverval (time decay). Dit is een van de attributies die je multicontact mag noemen. De kern: alle kanalen op het conversiepad krijgen een percentage van de waarde, en hoe verder terug in de tijd het contact met een kanaal lag, hoe minder waarde het krijgt (het vervalt). Stel dat je klant eerst met de blog in aanraking kwam, daarna met “organic” en vervolgens met “ppc” vóór de conversie. Kanaal “ppc” was het laatste en krijgt het grootste aandeel (percentage), ‘organic’ minder en de blog de laagste waarde.
+
+```sql
+--TIME_DECAY
+SELECT
+userid,
+date_in_sec,
+source,
+ROUND(IF(SAFE_CAST(weights AS FLOAT64)=0 OR SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid)=0, 0, SAFE_CAST(weights AS FLOAT64)/SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid)), 2) AS time_decay,
+FROM
+(SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND MAX(event) OVER (PARTITION BY userid) = 1 THEN SAFE_CAST(1.1-ROW_NUMBER() OVER (PARTITION BY userid) AS STRING)
+    WHEN date_in_sec > LAG(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND MAX(event) OVER (PARTITION BY userid) = 1 THEN SAFE_CAST(ROUND(1.1-1/ROW_NUMBER() OVER (PARTITION BY userid), 2) AS STRING)
+  ELSE
+  'null'
+END
+  AS weights
+FROM
+  FormatedStreaming)
+```
+
+![Tijdsverval](/images/last-click-city/Simple_Attribution_Models/Time_decay.png)
+
+Heb je de omgekeerde versie nodig, dan krijgt het eerste kanaal de meeste waarde en krijgen de volgende steeds minder naarmate ze later komen. Hier is de code:
+
+```sql
+--TIME_DECAY_REVERSED
+SELECT
+userid,
+date_in_sec,
+source,
+ROUND(IF(SAFE_CAST(weights AS FLOAT64)=0 OR SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid)=0, 0, SAFE_CAST(weights AS FLOAT64)/SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid)), 2) AS time_decay_reversed,
+FROM
+(SELECT
+  userid,
+  date_in_sec,
+  source,
+  CASE
+    WHEN date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND MAX(event) OVER (PARTITION BY userid) = 1 THEN SAFE_CAST(ROW_NUMBER() OVER (PARTITION BY userid) AS STRING)
+    WHEN date_in_sec > LAG(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND MAX(event) OVER (PARTITION BY userid) = 1 THEN SAFE_CAST(ROUND(1/ROW_NUMBER() OVER (PARTITION BY userid), 2) AS STRING)
+  ELSE
+  'null'
+END
+  AS weights
+FROM
+  FormatedStreaming)
+```
+
+![Omgekeerd tijdsverval](/images/last-click-city/Simple_Attribution_Models/Time_decay_reversed.png)
+
+De laatste is de attributie op basis van positie. Net als tijdsverval is dit een vorm van multicontactattributie. Ze kent een percentage van de waarde toe op basis van wanneer het contact plaatsvond (eerste, laatste, tussenliggend). In ons voorbeeld krijgen het eerste en het laatste elk 40% (= 80% van de waarde) en delen de tussenliggende de overige 20%. Voor nauwkeurige cijfers gebruiken we een ROUND-functie met twee decimalen, maar is het pad van je kanalen naar conversie doorgaans lang, gebruik er dan meer. Anders kan de som van alle waarde binnen de klantreis, van kanaal naar kanaal, boven de 1 uitkomen.
+
+```sql
+--POSITION BASED
+SELECT
+userid,
+date_in_sec,
+source,
+CASE
+WHEN SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid) > 1 THEN SAFE_CAST(ROUND(SAFE_CAST(weights AS FLOAT64)/SUM(SAFE_CAST(weights AS FLOAT64)) OVER (PARTITION BY userid), 2) AS STRING)
+ELSE weights
+END AS position_based
+FROM
+(
+SELECT
+  userid,
+  date_in_sec,
+  source,
+
+  CASE
+  --one channel and instant conversion
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND COUNT(userid) OVER (PARTITION BY userid) = 1 THEN '1'
+
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND COUNT(userid) OVER (PARTITION BY userid) > 2
+  THEN SAFE_CAST(ROUND(COUNT(userid) OVER (PARTITION BY userid)*0.4, 3) AS STRING)
+
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND date_in_sec = FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND COUNT(userid) OVER (PARTITION BY userid) = 2 THEN '0.5'
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND date_in_sec != FIRST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND date_in_sec != LAST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+  AND COUNT(userid) OVER (PARTITION BY userid) > 2 THEN SAFE_CAST(ROUND(COUNT(userid) OVER (PARTITION BY userid)*0.2, 1) AS STRING)
+
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND date_in_sec = LAST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND COUNT(userid) OVER (PARTITION BY userid) > 2
+  THEN SAFE_CAST(ROUND(COUNT(userid) OVER (PARTITION BY userid)*0.4, 1) AS STRING)
+
+  WHEN MAX(event) OVER (PARTITION BY userid) > 0 AND date_in_sec = LAST_VALUE(date_in_sec) OVER (PARTITION BY userid ORDER BY date_in_sec) AND COUNT(userid) OVER (PARTITION BY userid) = 2 THEN '0.5'
+  ELSE '0'
+  END AS weights
+FROM
+  FormatedStreaming)
+```
+
+![Op basis van positie](/images/last-click-city/Simple_Attribution_Models/Position_based.png)

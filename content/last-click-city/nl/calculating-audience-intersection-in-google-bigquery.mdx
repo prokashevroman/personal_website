@@ -1,0 +1,70 @@
+---
+title: "De overlap tussen doelgroepen berekenen in Google BigQuery."
+slug: "calculating-audience-intersection-in-google-bigquery"
+date: "2019-02-24"
+description: "De overlap tussen doelgroepen berekenen in Google BigQuery"
+originalUrl: "https://lastclick.city/calculating-audience-intersection-in-google-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_5.png"
+excerptLead: "Stel dat we willen analyseren"
+excerpt: "hoeveel gebruikers het afgelopen jaar twee specifieke webpagina's hebben bezocht. We willen weten hoeveel van hen pagina A bezochten, hoeveel pagina B en hoeveel er in die periode allebei de pagina's bezochten."
+---
+
+<strong>Stel dat we willen analyseren </strong>hoeveel gebruikers het afgelopen jaar twee specifieke webpagina's hebben bezocht. We willen weten hoeveel van hen pagina A bezochten, hoeveel pagina B en hoeveel er in die periode allebei de pagina's bezochten. Het klinkt misschien verrassend, maar tot voor kort kon deze eenvoudige analyse niet met één rapport in Google Analytics. Gelukkig kwam er niet lang geleden de nieuwe sectie Geavanceerde analyse bij, met daarin één echt sterke functie: Segmentoverlap. Om die te maken, maak je twee segmenten aan (bijvoorbeeld "Bezocht pagina A" en "Bezocht pagina B"), importeer je ze in Geavanceerde analyse en draai je een 'Segmentvergelijking'. ![Rapport Geavanceerde analyse](/images/last-click-city/Audience_intersection/Advanced_Analysis.png)
+
+Eén cruciale beperking geldt echter nog steeds: segmenten op gebruikersniveau hebben een maximale periode van 90 dagen (uitgebreide informatie over segmenten vind je [hier](https://support.google.com/analytics/answer/3123951?hl=en)). Je loopt tegen die grens aan in elk rapport van Google Analytics waarin je zo'n segment wilt gebruiken, en dus ook bij een segmentoverlap in Geavanceerde analyse. Probeer je een rapport te maken over een periode langer dan drie maanden, dan krijg je deze melding:
+
+![Ongeldige periode](/images/last-click-city/Audience_intersection/Invalid_date_range.png)
+
+Maar wat als we de overlap over een langere periode nodig hebben? Dan komt BigQuery te hulp. Laten we de overlap tussen gebruikers over een heel jaar berekenen. Daarvoor draaien we twee SQL-query's en visualiseren we de uitkomst daarna.
+
+Even inzoomen. Kijk eerst naar query 1:
+
+```sql
+SELECT
+    SUM(Group_A) AS visited_Page_A, SUM(Group_B) AS visited_Page_B
+FROM (SELECT
+    fullVisitorId,
+CASE
+    WHEN hits.page.pagePath CONTAINS '/pageA/' THEN 1
+    ELSE 0
+    END AS Group_A,
+CASE
+    WHEN hits.page.pagePath CONTAINS '/pageB/' THEN 1
+    ELSE 0
+    END AS Group_B,
+FROM
+    TABLE_DATE_RANGE( [pro-tracker-id.ga_sessions_], TIMESTAMP('2018-01-01'), TIMESTAMP('2018-12-31') )
+WHERE
+    hits.page.pagePath CONTAINS '/pageA/' OR hits.page.pagePath CONTAINS '/pageB/'
+GROUP BY
+    fullVisitorId, Group_A, Group_B)
+```
+
+In deze query selecteren we gebruikers die /pageA/ of /pageB/ bezochten, delen we ze (met CASE-statements) in groep A en groep B in en tellen we hoeveel er in elke groep zitten. Het resultaat ziet er ongeveer zo uit:
+
+![Resultaat van de eerste SQL-query](/images/last-click-city/Audience_intersection/First_query_result.png)
+
+De tweede query heeft als doel het getal op te leveren dat de overlap zelf weergeeft:
+
+```sql
+SELECT
+    COUNT(fullVisitorId) AS visited_both_pages
+FROM (SELECT
+    fullVisitorId
+FROM
+    TABLE_DATE_RANGE( [pro-tracker-id.ga_sessions_], TIMESTAMP('2018-01-01'), TIMESTAMP('2018-12-31') )
+WHERE
+    hits.page.pagePath CONTAINS '/pageA/' OR hits.page.pagePath CONTAINS '/pageB/'
+GROUP BY
+    fullVisitorId
+HAVING
+    COUNT(CASE WHEN hits.page.pagePath CONTAINS '/pageA/' THEN 1 END) > 0
+    AND
+    COUNT(CASE WHEN hits.page.pagePath CONTAINS '/pageB/' THEN 1 END) > 0)
+```
+
+We hebben nu drie getallen, maar die moeten we nog visualiseren. In Microsoft Office of Google Spreadsheets kun je geen venndiagram invoegen, maar er zijn genoeg gratis tools die dat wel doen. Probeer bijvoorbeeld [deze](https://www.meta-chart.com/venn). Het eindresultaat zou er ongeveer zo uit moeten zien:
+
+![Eindresultaat](/images/last-click-city/Audience_intersection/End_result.png)
+
+Samengevat: in elk rapport van Google Analytics (ook in Geavanceerde analyse) hebben segmenten op gebruikersniveau een maximale periode van 90 dagen, wat in sommige gevallen een lastige beperking is. Gelukkig helpt BigQuery om daaroverheen te stappen en levert het de data over een langere periode.

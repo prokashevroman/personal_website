@@ -1,0 +1,56 @@
+---
+title: "Sleutel-waardedata over objecten uitsplitsen naar aparte kolommen."
+slug: "unnest-key-value-data-relating-to-objects-in-different-columns"
+date: "2021-08-14"
+description: "Sleutel-waardedata over objecten uitsplitsen naar aparte kolommen."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/unnest-key-value-data-relating-to-objects-in-different-columns.html"
+thumbnail: "/images/last-click-city/For_index_page_35.png"
+excerptLead: "Stel je hebt een database met een tabel met ruwe data,"
+excerpt: "waarin de eerste kolom het user-id of de datum is en de twee andere de naam en de waarde van je URL-parameters, zoals hieronder"
+---
+
+<strong>Stel je hebt een database met een tabel met ruwe data, </strong>waarin de eerste kolom het user-id of de datum is en de twee andere de naam en de waarde van je URL-parameters, zoals hieronder:
+
+![Tabel met ruwe data](/images/last-click-city/Unnest_key-value/1.png)
+
+en je wilt die omzetten naar een tabel als deze:
+
+![Omgezette tabel](/images/last-click-city/Unnest_key-value/2and9.png)
+
+Ik heb oplossingen gemaakt voor twee databases: Clickhouse en PostgreSQL. Dit artikel gaat over de eerste, maar [hier](https://github.com/SergeyMatrosov/Clickhouse_Make_Columns_from_values_in_Rows/blob/main/query.md) vind je ook een query voor PostgreSQL.
+
+Eerst moeten we met een query een datatabel genereren met de kolommen "userid", "name" en "value", net zoals we deden bij de [eenvoudige attributiemodellen met BigQuery](/nl/last-click-city/simple-attributions-via-sql-in-bigquery).
+
+![De tabel aanpassen](/images/last-click-city/Unnest_key-value/3.png)
+
+Het resultaat is een tabel zoals in onze eerste schermafbeelding. Vervolgens gebruiken we de constructie CASE...WHEN om de kolom "name" om te zetten in kolommen die de waarden uit die kolom als naam dragen. De waarde van die nieuwe kolommen wordt de waarde uit de kolom "value".
+
+![Gebruik van de CASE...WHEN-constructie](/images/last-click-city/Unnest_key-value/4.png)
+
+Dit is ons resultaat:
+
+![De tabel aanpassen](/images/last-click-city/Unnest_key-value/10.png)
+
+Het probleem is duidelijk: er staan niet alleen veel lege cellen in, we wilden ook één rij per gebruiker. Als je aan GROUP BY dacht, zit je goed, maar we hebben er wel de juiste functie bij nodig. Eerst pakte ik een arrayfunctie die groupArray heet:
+
+![Gebruik van de functie groupArray](/images/last-click-city/Unnest_key-value/5.png)
+
+Vergeet de instructie GROUP BY userid niet:
+
+![GROUP BY userid](/images/last-click-city/Unnest_key-value/6.png "w=280")
+
+Dit is onze aangepaste tabel:
+
+![Aangepaste tabel](/images/last-click-city/Unnest_key-value/7.png)
+
+We zijn er bijna; de laatste functie is arrayJoin, die deze array uitsplitst naar gewone rijen.
+
+![Gebruik van de functie arrayJoin](/images/last-click-city/Unnest_key-value/8.png)
+
+En daar is het:
+
+![eindresultaat](/images/last-click-city/Unnest_key-value/2and9.png)
+
+Ik hoop dat het je geholpen heeft. Succes!

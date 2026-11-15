@@ -1,0 +1,105 @@
+---
+title: "Omgekeerd paginapad in Google BigQuery."
+slug: "reverse-page-path-in-google-bigquery"
+date: "2020-05-07"
+description: "Omgekeerd paginapad in Google BigQuery"
+originalUrl: "https://lastclick.city/reverse-page-path-in-google-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_23.png"
+excerptLead: "De BigQuery-export van Google Analytics is een van de krachtigste tools"
+excerpt: "en kan je tot drie stappen laten zien die aan het behalen van een doel voorafgingen. Maar tot mijn verbazing bestaat er geen optie voor een vergelijkbaar rapport met de belangrijkste omgekeerde paden naar een bepaalde pagina. Zulke rapporten zijn in veel gevallen nuttig, namelijk wanneer je de route van gebruikers naar een specifieke pagina wilt analyseren. Laten we het met BigQuery bouwen."
+---
+
+<strong>De BigQuery-export van Google Analytics is een van de krachtigste tools, </strong> en kan je tot drie stappen laten zien die aan het behalen van een doel voorafgingen. Maar tot mijn verbazing bestaat er geen optie voor een vergelijkbaar rapport met de belangrijkste omgekeerde paden naar een bepaalde pagina. Zulke rapporten zijn in veel gevallen nuttig, namelijk wanneer je de route van gebruikers naar een specifieke pagina wilt analyseren. Laten we het met BigQuery bouwen.
+
+<strong>Stap 1. Selecteer alle hits die we later gaan groeperen.</strong>
+
+Eerst selecteren we alle benodigde hits. Let op: we nemen alleen paginaweergaven mee, omdat we op paginaniveau gaan analyseren. Alle hits worden gegroepeerd op fullvisitorID en gesorteerd op de timestamp van de hit.
+
+```sql
+    SELECT
+      fullvisitorID,
+      FORMAT_TIMESTAMP("%Y-%m-%d %H:%M:%S", TIMESTAMP_SECONDS(SAFE_CAST(visitStartTime+hits.time/1000 AS INT64))) AS hit_timestamp,
+      hits.page.pagePath AS pagePath,
+    FROM
+      `pro-tracker-id.ga_sessions_*`,
+      UNNEST(hits) AS hits
+    WHERE
+      hits.type = "PAGE"
+    ORDER BY
+      fullvisitorID,
+      hit_timestamp
+```
+
+<strong>Stap 2. Selecteer de tweede en derde paginaweergave in de route van de gebruiker.</strong>
+
+In de tweede query gebruiken we de functie LEAD … OVER om nieuwe kolommen te maken met de tweede en derde bezochte pagina. PARTITION BY fullvisitorID zorgt ervoor dat er "null" komt te staan als er geen volgende paginabezoek is; de volgende rij begint dan met de route van de volgende gebruiker. De rijen worden ook op hit_timestamp gesorteerd.
+
+```sql
+  SELECT
+    fullvisitorID,
+    hit_timestamp,
+    pagePath,
+    LEAD (pagePath, 1) OVER (PARTITION BY fullvisitorID ORDER BY hit_timestamp) AS second_pagePath,
+    LEAD (pagePath, 2) OVER (PARTITION BY fullvisitorID ORDER BY hit_timestamp) AS third_pagePath
+  FROM (
+    SELECT
+      fullvisitorID,
+      FORMAT_TIMESTAMP("%Y-%m-%d %H:%M:%S", TIMESTAMP_SECONDS(SAFE_CAST(visitStartTime+hits.time/1000 AS INT64))) AS hit_timestamp,
+      hits.page.pagePath AS pagePath,
+    FROM
+      `pro-tracker-id.ga_sessions_*`,
+      UNNEST(hits) AS hits
+    WHERE
+      hits.type = "PAGE"
+    ORDER BY
+      fullvisitorID,
+      hit_timestamp)
+  ORDER BY
+    fullvisitorID,
+    hit_timestamp
+```
+
+<strong>Stap 3. Bereken de belangrijkste paden naar de doelpagina.</strong>
+
+In de laatste stap selecteren we de eerste, tweede en derde bezochte pagina en berekenen we met de functie COUNT de populairste paden naar de pagina die we onderzoeken. De uiteindelijke query ziet er zo uit:
+
+```sql
+SELECT
+  pagePath,
+  second_pagePath,
+  third_pagePath,
+  COUNT(*) AS count
+FROM (
+  SELECT
+    fullvisitorID,
+    hit_timestamp,
+    pagePath,
+    LEAD (pagePath, 1) OVER (PARTITION BY fullvisitorID ORDER BY hit_timestamp) AS second_pagePath,
+    LEAD (pagePath, 2) OVER (PARTITION BY fullvisitorID ORDER BY hit_timestamp) AS third_pagePath
+  FROM (
+    SELECT
+      fullvisitorID,
+      FORMAT_TIMESTAMP("%Y-%m-%d %H:%M:%S", TIMESTAMP_SECONDS(SAFE_CAST(visitStartTime+hits.time/1000 AS INT64))) AS hit_timestamp,
+      hits.page.pagePath AS pagePath,
+    FROM
+      `pro-tracker-id.ga_sessions_*`,
+      UNNEST(hits) AS hits
+    WHERE
+      hits.type = "PAGE"
+    ORDER BY
+      fullvisitorID,
+      hit_timestamp)
+  ORDER BY
+    fullvisitorID,
+    hit_timestamp)
+WHERE
+  third_pagePath = "/idea/"
+GROUP BY
+  pagePath,
+  second_pagePath,
+  third_pagePath
+ORDER BY
+  count DESC
+```
+
+Ik stel feedback op prijs, dus heb je opmerkingen over de voorgestelde oplossing, deel ze gerust in de reacties.

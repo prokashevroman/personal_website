@@ -1,0 +1,100 @@
+---
+title: "Een rondleiding door de interface van BigQuery."
+slug: "bigquery-interface-overview"
+date: "2019-07-02"
+description: "Een rondleiding door de interface van BigQuery. De basis van het werken met BigQuery: projecten, tabellen en query's."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/bigquery-interface-overview.html"
+thumbnail: "/images/last-click-city/For_index_page_10.png"
+excerptLead: "Deze instructies helpen je op weg"
+excerpt: "met de interface van BigQuery. Het enige wat je nodig hebt om het te proberen is een Google-account, meer niet. BigQuery is in het kort cloudopslag waarin data uit allerlei bronnen kunnen samenkomen, zoals Google Analytics, Google Ads en Salesforce."
+---
+
+<strong>Deze instructies helpen je op weg </strong>met de interface van BigQuery. Het enige wat je nodig hebt om het te proberen is een Google-account, meer niet.
+
+BigQuery is in het kort cloudopslag waarin data uit allerlei bronnen kunnen samenkomen, zoals Google Analytics, Google Ads en Salesforce. Dit is de nieuwe versie:
+
+![Nieuwe interface van BigQuery](/images/last-click-city/BigQuery_interface/1_BigQuery_new_interface.png)
+
+Laten we eerst naar projecten kijken.
+
+![Projecten in BigQuery](/images/last-click-city/BigQuery_interface/2_BigQuery_projects.jpg)
+
+Een project is een naamruimte met verschillende soorten data erin. In ons geval heet het project "bigquery-overview". De data in dat project zijn geordend in datasets, die worden bewaard als datatabellen en SQL-query's. Een voorbeeld van een dataset is hier "just_some_data", met een tabel "logs" en een SQL-query "logs_sql". Je herkent het verschil tussen een tabel en een query aan het icoon ernaast, maar het achtervoegsel "_sql" is er juist voor om het makkelijk te maken.
+
+Een SQL-query heet in BigQuery ook wel een "weergave" (view). Je kunt een weergave dus zien als een opgeslagen query, al zijn het niet precies dezelfde dingen (dat zien we straks). De query heeft maar twee hoofddoelen:
+
+● De (meestal regelmatig bijgewerkte) data berekenen die in de tabel komen.
+
+● Data ter plekke berekenen. Misschien wil je bijvoorbeeld wekelijks iets weten dat niet zo belangrijk is, zodat je het niet in een tabel hoeft te bewaren.
+
+In ons voorbeeld gaat het om het eerste doel (hoe je de tabel bijwerkt bespreken we in een ander artikel). We hebben de weergave "logs_sql" die de tabel "logs" vormt. Een tabel hoeft niet per se een SQL-weergave te hebben, bijvoorbeeld als hij data enkel archiveert of rechtstreeks vanuit de bron wordt bijgewerkt (zoals Google Ads via Google Ads Scripts) of via de data transfer service van BQ (die bekijken we later).
+
+Elke tabel heeft een schema, details en een voorbeeldweergave. Die laatste toont de data zelf. Het belangrijkst zijn het schema en de voorbeeldweergave. Laten we naar "unique_keys" kijken:
+
+![Voorbeeldweergave in BigQuery](/images/last-click-city/BigQuery_interface/3_BigQuery_preview.png)
+
+Wil je een nieuwe tabel uit een bestaande maken, dan moet je altijd drie dingen weten: wat je moet pakken (daarom hoort "Description" ingevuld te zijn, anders dan in mijn voorbeeld), de naam van de entiteit ("Field name") en het type ("Type"), om er goed mee om te kunnen gaan. Het schema laat ze alle drie zien.
+
+![Tabelinformatie in BigQuery](/images/last-click-city/BigQuery_interface/4_BigQuery_table_info.png)
+
+Met "Details" zie je wanneer de tabel voor het laatst is gewijzigd. Dat is cruciaal, want sommige tabellen kunnen ongeldige data bevatten (met andere woorden: de tabel is verlaten). Ook het Table ID is handig: net als de gegevens uit het schema helpt het je bij je query. De overige gegevens zijn wat mij betreft minder belangrijk, zeker voor marketeers.
+
+Nu kunnen we kijken hoe je query's maakt. Dat kan op tabelniveau of op weergaveniveau. We beginnen met de tabel. Ga naar een van je tabellen en druk op de knop "query table":
+
+![Tabel bevragen in BigQuery](/images/last-click-city/BigQuery_interface/5_BigQuery_query_table.png)
+
+In het codeveld krijg je dit:
+
+![Standaardquery in BigQuery](/images/last-click-city/BigQuery_interface/6_BigQuery_default_query.png)
+
+Je ziet de melding op regel 1. Dat is een validator die je query controleert en meldt of er een fout in zit. Klik op de rechterhoek van de melding en hij laat zien wat er mis is.
+
+![Syntaxisfout in BigQuery](/images/last-click-city/BigQuery_interface/7_BigQuery_syntax_error.png)
+
+In ons voorbeeld meldt hij dat we geen veld uit de tabel "logs" hebben gekozen en dat we daarom geen nieuwe tabel of weergave konden samenstellen. De validator schat ook het aantal gelezen bytes in, heel handig als je de kosten van de query wilt berekenen.
+
+![Geldige query in BigQuery](/images/last-click-city/BigQuery_interface/8_BigQuery_valid_query.png)
+
+Nu ziet alles er goed uit. Laten we hem draaien!
+
+![Resultaten van de query in BigQuery](/images/last-click-city/BigQuery_interface/9_BigQuery_Query_results.png)
+
+Mooi, we hebben resultaten. Die kunnen we nu bijvoorbeeld als tabel opslaan.
+
+![Opslaan als tabel in BigQuery](/images/last-click-city/BigQuery_interface/10_BigQuery_save_as_table.png)
+
+De volgende stappen wijzen zich vanzelf, dus die slaan we over.
+
+Een andere manier om een query samen te stellen is via de weergave. Het enige verschil met een query op een tabel is dat eerst de weergave wordt opgebouwd (waarna je een tabel als resultaat krijgt) en dat daarna jouw query start (op basis van die tabel). Het belangrijkste doel van die volgorde is een tabel automatisch laten bijwerken met Google Apps Scripts, zeker als je dynamische functies in je weergave gebruikt, zoals "Current_Date()". Ja, het kan ook met de optie "Scheduled queries", <em>maar die moet je in Standard SQL schrijven.</em>
+
+Daarnaast kun je je query opmaken zodat hij beter leesbaar wordt.
+
+![Opgemaakte query in BigQuery](/images/last-click-city/BigQuery_interface/11_BigQuery_formated_query.png)
+
+Zo ziet een opgemaakte query eruit:
+
+![Opgemaakte query in BigQuery](/images/last-click-city/BigQuery_interface/12_BigQuery_formated_query.jpg)
+
+In "Query Settings" <em>kies je het SQL-dialect</em>, stel je de bestemming van de resultaten in (schrijven als de tabel leeg is, eraan toevoegen of overschrijven), enzovoort.
+
+Nog iets om te noemen is het menu van de interface in de linkerhoek.
+
+![Interface van BigQuery](/images/last-click-city/BigQuery_interface/13_BigQuery_UI.jpg)
+
+"Query history" bewaart <em>tijdelijk</em> al je query's: die met en die zonder fouten.
+
+"Saved queries" spreekt voor zich, maar weet je nog wat we over weergaven zeiden? Een weergave lijkt op een opgeslagen query, met dit verschil: een opgeslagen query zie <em>alleen jij</em>, terwijl een weergave openstaat voor de andere deelnemers aan het project.
+
+"Job history" is ook vanzelfsprekend. Om het helemaal te begrijpen hoef je alleen te weten dat jobs de acties zijn rond het laden, exporteren, kopiëren en bevragen van data.
+
+"Transfers" bevat de opties om dataoverdracht aan te zetten vanuit systemen als Amazon S3, Google Ads, Google Cloud Storage, Google Play, DoubleClick Campaign Manager (DCM), Google Ad Manager (DFP, DoubleClick For Publishers), Redshift en Teradata, en vanuit YouTube-kanalen en content owners.
+
+Zoals gezegd kunnen "Scheduled queries" je helpen tabellen automatisch bij te werken, maar je moet ze in Standard SQL schrijven. Wie liever Legacy SQL gebruikt, kan terecht bij Google Apps Scripts.
+
+"BI Engine" is een nieuwe functie van BigQuery die je query's flink versnelt (zodat je interactief en in realtime kunt analyseren). Dat kost uiteraard geld.
+
+De laatste is "Resources". Je kunt er andere projecten van je bedrijf aan je dashboard toevoegen of gratis publieke datasets verkennen.
+
+Nu is het jouw beurt. Ga naar "Resources" -> "Add Data" -> "Explore public datasets". Kies wat je wilt en ga aan de slag! Kun je geen SQL, dan is dat geen probleem: er staan genoeg tutorials op internet. Succes!

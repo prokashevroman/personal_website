@@ -1,0 +1,103 @@
+---
+title: "Vergelijkende meetmethoden voor ingrijpende veranderingen, voor marketeers."
+slug: "comparative-measurement-methods-of-global-changes-for-marketers"
+date: "2020-08-24"
+description: "Vergelijkende meetmethoden voor ingrijpende veranderingen, voor marketeers."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/comparative-measurement-methods-of-global-changes-for-marketers.html"
+thumbnail: "/images/last-click-city/For_index_page_30.png"
+excerptLead: "Met een A/B-test kun je nagaan of bepaalde wijzigingen effect hebben op je publiek"
+excerpt: "wanneer je ze doorvoert op je site, in je app en dergelijke. Maar soms moet je bijvoorbeeld in één keer de hele flow van een site omgooien, voor alle gebruikers tegelijk. Of moet je een bureau voor digitale marketing inschakelen en dat de volledige regie geven over één of zelfs alle bronkanalen."
+---
+
+<strong>Met een A/B-test kun je nagaan of bepaalde wijzigingen effect hebben op je publiek </strong>wanneer je ze doorvoert op je site, in je app en dergelijke. Maar soms moet je bijvoorbeeld in één keer de hele flow van een site omgooien, voor alle gebruikers tegelijk. Of moet je een bureau voor digitale marketing inschakelen en dat de volledige regie geven over één of zelfs alle bronkanalen. Om dat als een test te behandelen heb je strikt genomen twee parallelle universums nodig: in het ene de oude flow van de site of het oude interne marketingteam, in het andere de nieuwe flow of het bureau. Omdat die optie niet bestaat, moeten we het met andere methoden doen.
+
+<strong>1. Het verschil van verschillen.</strong>
+
+Dit is de meest rechttoe rechtaan en makkelijk te volgen methode, maar ook de minst nauwkeurige. Toch wil je hem misschien gebruiken omdat anderen hem meteen snappen (en doe je dat, dan kun je daarna doorstappen naar een geavanceerder model om de resultaten te beoordelen). Stel dat je over de oude flow van je site of het oude marketingteam deze cijfers van vorig jaar hebt:
+
+- April 2019 - 100 conversies.
+- Mei 2019 - 120 conversies.
+
+Ons eerste verschil is:
+mei 2019 - april 2019 = 120 - 100 = 20 conversies
+
+Je bedrijf begon in april 2020 met een experiment:
+
+- April 2020 - 120 conversies.
+- Mei 2020 - 140 conversies.
+
+Ons tweede verschil is:
+mei 2020 - april 2020 = 140 - 120 = 20 conversies.
+
+Ons derde verschil is het tweede verschil min het eerste = 20 - 20 = 0. Is dat derde verschil 0, dan hebben onze wijzigingen geen effect gehad. Is het > 0, dan is het effect positief; is het &lt; 0, dan negatief. De volgende stap is het meten van de effectgrootte, oftewel de omvang van de verandering. Is de impact niet erg groot, ook al is hij positief, dan kunnen we dat als een mislukking opvatten: we hebben immers tijd en geld geïnvesteerd om de flow van de site te verbouwen of met een digitaal bureau te werken.
+
+<strong>2. Regressieanalyse.</strong>
+
+Dit is ook een eenvoudige methode, maar nauwkeuriger dan de vorige. Bovendien zijn zowel de resultaten als het model zelf goed te interpreteren.
+
+Je hebt je dagcijfers van februari en maart 2020 en kunt die gebruiken om de resultaten van elke dag in april en mei 2020 te voorspellen. Maar die moeten wel gevalideerd worden: is de foutverdeling normaal? Houden ze rekening met het effect van werkdagen en weekenden? Tellen ze lokale feestdagen mee, enzovoort?
+
+Daarna doe je je voorspelling, bijvoorbeeld:
+
+- 01 april 2020 - 5 conversies (voorspeld)
+- 02 april 2020 - 6 conversies (voorspeld)
+- 03 april 2020 - 6 conversies (voorspeld)...
+
+En de werkelijke cijfers:
+
+- 01 april 2020 - 4 conversies (werkelijk)
+- 02 april 2020 - 7 conversies (werkelijk)
+- 03 april 2020 - 6 conversies (werkelijk)...
+
+Opnieuw berekenen we het verschil, maar in dit geval tussen verdelingen:
+01 april 2020 (werkelijk) - 01 april 2020 (voorspeld) = 5 - 4 = 1
+02 april 2020 (werkelijk) - 02 april 2020 (voorspeld) = 7 - 6 = 1
+04 april 2020 (werkelijk) - 03 april 2020 (voorspeld) = 6 - 6 = 0
+...
+
+Dit is de uitkomst van die aftrekking, ook als verdeling weergegeven:
+1, 1, 0...
+
+Is er geen effect, dan ligt het midden van die verdeling rond 0. Is het effect positief, dan ligt het midden rechts van 0; is het negatief, dan links. En ook hier: bereken de effectgrootte!
+
+<strong>3. Bayesiaanse structurele tijdreeksen (BSTS).</strong>
+
+Deze methode is erg nuttig, omdat ze helpt de oorzaken van succes of mislukking bloot te leggen door een contrafeitelijke voorspelling naast de waargenomen data te leggen, alsof er echt twee universums zijn. Het is wel de ingewikkeldste methode en erg lastig eenvoudig uit te leggen.
+
+BSTS gebruiken we hier om tijdreeksen te voorspellen. Dat een tijdreeks structureel is, betekent dat de reeks `phi(t)` bestaat uit (gelijk is aan) meerdere componenten en specifieke aannames, bijvoorbeeld een wereldwijde lineaire trend `phi(t)`<sub>1</sub> , een andere lokale lineaire trend `phi(t)`<sub>2</sub> , een seizoenseffect `phi(t)`<sub>3</sub> , enzovoort, dus:
+
+`phi(t)`=`phi(t)`<sub>1</sub> `+ phi(t)`<sub>2</sub> `+ phi(t)`<sub>3</sub> `+ ... + phi(t)`<sub>n</sub> `+ epsilon`,`epsilon` ∼ N(0,`sigma` <sup>2</sup>), waarbij `epsilon` staat voor normaal verdeelde witte ruis. Voor het gemak kun je ε zien als de fout van onze voorspelling, met een normale verdeling van waarden die onafhankelijk zijn (van elkaar; de ene veroorzaakt de andere dus niet). Met de verdeling van die fout kunnen we meerdere realisaties van de toekomst simuleren die binnen een bepaalde bandbreedte vallen.
+
+Ter verduidelijking: de historische tijdreeks is per moment maar één waargenomen uitkomst. Daarop kunnen we een functie met eindige voorspellers en coëfficiënten bouwen, net als bij een eenvoudig regressiemodel. Het probleem is dan wel dat dezelfde waarden van de voorspellers altijd dezelfde uitkomst geven: net zoals `phi(x)=2x` altijd 4 is wanneer `x=2`. Daarom gebruiken we bij gelijke waarden en coëfficiënten de verdeling van de fout, die er van nature bij hoort. Meerdere keren vastgelegd en opgeteld bij die uitkomst (`theta`) levert dat een reeks mogelijke waarden van de toekomstige tijdreeks op, zoals (`theta+epsilon`<sub>1</sub>,...,`theta+epsilon`<sub>n</sub>) op elke `t`<sub>j</sub>.
+
+Hier komen Bayes en de bayesiaanse inferentie in beeld over de kansverdeling van 1) de uitkomst en 2) de volgende tijdreeks, gegeven de voorgaande reeksen. Dat gaat van nature goed om met ontbrekende data (we kennen niet alle mogelijke voorspellers die onze uitkomst kunnen beïnvloeden, en daarom "voelt" het principe van maximale aannemelijkheid hun effect bij elke update sterker) en kwantificeert de onzekerheid (als maximale aannemelijkheid).
+
+Nu ons voorbeeld. Hier staat de [volledige code](https://github.com/SergeyMatrosov/Efficiency_of_Digital_Marketing_Agency/blob/master/Efficiency%20of%20Digital%20Marketing%20Agency.ipynb). Ik maakte dit model om de prestaties te beoordelen van een bureau voor digitale marketing gedurende vijf maanden bij een bedrijf dat voor dat bureau koos in plaats van voor een intern team. Het doel was de resultaten van het interne team te voorspellen alsof het de digitale marketing nog steeds zelf deed (variabele A) en op basis van die voorspelling KPI's voor het bureau (B) vast te stellen die statistisch significant zouden zijn, 𝛼 = 0.05. Het model probeert weekenden, de inflatie van de oplopende investering en het maandbudget als aparte factoren mee te nemen, buiten de BSTM-schatting om.
+
+Stel dat dit bureau begon met verbeteringen in Search, met als basisconversie de aankoop of betaling.
+
+![Vergelijkende meting](/images/last-click-city/Comparative_Measurement/1.png)
+
+Blauw: de eerdere data, dus de resultaten van het interne team voordat het bureau begon.
+
+Oranje: de werkelijk waargenomen data. Dit is het resultaat van het werk van het bureau.
+
+Groen: de voorspelling van de resultaten van het interne team (de contrafeitelijke voorspelling). Kijk er goed naar: het gaat niet alleen om intervallen, maar om de verdeling van de gemiddelden van elke gegenereerde conversieverdeling, op basis van de voorspelling van de BSTS.
+
+Rood: ook dit is een verdeling van gemiddelden van de conversieverdeling. De conversieverdeling die volgens A/B-maatstaven statistisch significant is, wordt vergeleken met de voorspelde conversieverdeling van een intern team. Liggen de resultaten van het bureau (de oranje lijn) boven het groene interval, dan mogen we aannemen dat die niet op toeval berusten (de kans daarop is zeer klein).
+
+De methodologie:
+
+1. Op basis van de data wordt het conversie-interval voorspeld met de Python-bibliotheek van BSTS. Hieronder zie je de curve van de eerdere dagelijkse conversies (zwart), het interval dat die bibliotheek oplevert, en in blauw de curve van de werkelijke conversies tot nu toe.
+2. Met de gemiddelde parameter van het voorspelde interval modelleren we een normale verdeling (variant A) van de conversies die het interne team had kunnen realiseren.
+3. Op basis van die verdeling kun je nog een verdeling genereren (variant B) door hyperparameters als mu en sigma licht bij te stellen, zodat het gemiddelde hoger ligt dan in de basisverdeling en je statistisch significante resultaten in de A/B-test krijgt met een kleine effectgrootte (>0.2).
+4. Zodra je significante resultaten hebt, neem je het gemiddelde van beide verdelingen.
+5. Herhaal stap 1-4 x keer voor elke maand. Niets bijzonders, gewoon klassieke bootstrapping. Hoe meer pogingen, hoe nauwkeuriger de data. In mijn geval deed ik 300 pogingen over vijf maanden = 1500 pogingen, waar veel rekentijd in ging zitten.
+6. Het resultaat is per maand een verdeling van de gemiddelden: zowel de voorspelde als een andere die volgens A/B-maatstaven als effectief kan gelden. Bereken het gemiddelde van die gemiddelden uit beide lijsten.
+7. Visualiseer het! Je krijgt vrijwel dezelfde visualisatie als hierboven, maar dan met jouw data.
+
+![Vergelijkende meting](/images/last-click-city/Comparative_Measurement/2.jpg)
+
+Het resultaat is tegenstrijdig: de werkelijke cijfers (de oranje lijn) laten zien dat de resultaten niet alleen binnen het voorspelde bereik liggen, alsof het interne team ze had geboekt, maar zelfs onder het gemiddelde ervan. Had het bureau boven het groene interval gezeten, dan hadden we kunnen stellen dat het het bedrijf echt aan betere resultaten hielp en dat zijn strategie de reden voor dat succes was. De KPI's zijn ingevoerd en het interne team moet daarvan leren. Maar wat als de resultaten van alle vijf maanden boven het gemiddelde van het groene interval liggen maar er nog binnen vallen? Of vlak bij de bovengrens? Of er net iets boven? Daar is geen exact antwoord op; dat moeten het bedrijf en het bureau samen uitpraten tot ze eruit zijn.

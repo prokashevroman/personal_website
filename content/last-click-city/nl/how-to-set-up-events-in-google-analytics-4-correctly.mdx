@@ -1,0 +1,67 @@
+---
+title: "Events goed instellen in Google Analytics 4 (GA4)."
+slug: "how-to-set-up-events-in-google-analytics-4-correctly"
+date: "2022-04-15"
+description: "Sleutel-waardedata over objecten uitsplitsen naar aparte kolommen."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/how-to-set-up-events-in-google-analytics-4-correctly.html"
+thumbnail: "/images/last-click-city/For_index_page_38.png"
+excerptLead: "Vanaf 1 juli 2023 bestaat Universal Analytics (UA) niet meer, aldus Google."
+excerpt: "In plaats daarvan moet je Google Analytics for Firebase gebruiken, kortweg GA4. Ben je nieuw in webanalyse of zet je je events van UA over naar GA4, volg dan onze eenvoudige instructies, met de belangrijkste beperkingen van GA4 in het achterhoofd."
+---
+
+<strong>Vanaf 1 juli 2023 bestaat Universal Analytics (UA) niet meer, [aldus Google](https://support.google.com/analytics/answer/11583528). </strong>In plaats daarvan moet je Google Analytics for Firebase gebruiken, kortweg GA4.
+
+Ben je nieuw in webanalyse of zet je je events van UA over naar GA4, volg dan onze eenvoudige instructies, met de belangrijkste beperkingen van GA4 in het achterhoofd:
+
+1. je kunt maar [500](https://support.google.com/analytics/answer/9267744?hl=en&ref_topic=9756175) verschillende unieke eventnamen hebben.
+2. hetzelfde geldt voor [aangepaste dimensies](https://support.google.com/analytics/answer/10075209?hl=en#limits&zippy=%2Cin-this-article): 50 aangepaste parameters met eventbereik en 25 aangepaste eigenschappen met gebruikersbereik. Dat weegt nu zwaarder dan ooit.
+
+Stuur je een klassiek UA-event wanneer een bezoeker op de hoofdpagina in het menu op "Contacten" klikt, dan kan dat op verschillende manieren:
+
+| Eigenschappen van het event | Var – 1 | Var – 2[[1]](#footnote-1) |
+| --- | --- | --- |
+| Eventcategorie | Hoofdmenu | Hoofd |
+| Eventactie | Klik | Klik |
+| Eventlabel | Contacten | Contacten |
+| Waarde | (Null) | (Null) |
+
+Er zijn meer manieren; het hangt meestal af van de afspraken over events binnen je bedrijf. Maar wat ons betreft is Var-1 veruit de beste, omdat de structuur van het event compleet genoeg is om op zichzelf te gebruiken voor gebruikersanalyse.
+
+Zulke events naar GA4 sturen kan echter niet meer, door de eerste beperking. Met de naamgevingsconventies van GA4 (kleine letters, "_" in plaats van spaties) zou dit event verschijnen als "main_menu_contact_click", en het bezet dan een van de 500 unieke events van de GA4-property.
+
+Houd daarom deze aanbevelingen aan:
+
+1. bedenk dat GA4 niet alleen analytics op basis van events is; het is in de eerste plaats <strong>analytics op basis van acties</strong>. Waar Event.Action vroeger een eigenschap van Event.Category was, is nu de categorie een eigenschap of parameter van de actie (dat laten we straks zien). Bovendien zijn alle automatisch verzamelde events — click, page_view, scroll enzovoort — acties.
+2. gebruik zo veel mogelijk de automatisch verzamelde [events](https://support.google.com/analytics/answer/9234069?hl=en&ref_topic=9756175) en [parameters](https://support.google.com/analytics/answer/11396839?hl=en): denk alleen al aan het aantal events na jaren bedrijfsgroei. Zonder doordachte eventarchitectuur loop je snel tegen de grenzen aan.
+3. wil je aangepaste events gebruiken, kijk dan eerst naar deze [aanbevelingen](https://support.google.com/analytics/answer/9267735?hl=en&ref_topic=9756175) van Google voor verkoop, games en meer.
+4. de naam van een nieuw event moet <strong>een actie</strong> zijn, en die <strong>actie moet heel gangbaar</strong> (= vaak gebruikt) zijn binnen je bedrijf. Lukt dat niet, gebruik dan liever automatisch verzamelde events.
+5. eventparameters en gebruikerseigenschappen moeten <strong>ook regelmatig terugkomen bij verschillende soorten events</strong>. Zo niet, gebruik dan wat automatisch wordt verzameld, of meet het niet (als je het maar voor twee of drie events in je eindeloze eventstroom nodig hebt).
+
+Waarom noemen we GA4 analytics op basis van acties? Kijk naar de namen van de automatisch verzamelde events: click, page_view, submit, first_open. De actie staat hier voorop.
+
+Om ons menu-event te verzamelen moeten we het dus herschrijven met het automatisch verzamelde event "click" en een aantal parameters:
+
+| Naam van het event | click |   |
+| --- | --- | --- |
+| Eventparameters | page_title | Hoofd |
+| Content | Menu |   |
+| button_title[[2]](#footnote-2) | Contacten |   |
+
+Ook als een klik op het menu voor jouw bedrijf iets bijzonders is, kan de ingebouwde actie "click" dat prima aan.
+
+Wil je een voorbeeld van een bijzondere, aangepaste actie die je wél apart wilt meten en in de eventstroom wilt laten opvallen, denk dan aan "activate": bijvoorbeeld wanneer iemand vinkjes aanzet in de instellingen voor het cookiebeleid. We zijn het ermee eens dat je dat met "activate" kunt meten in plaats van met "click"[[3]](#footnote-3).
+
+En tot slot, om het je makkelijker te maken:
+
+- [hier](https://docs.google.com/spreadsheets/d/1XiX2Dmm9-t9AMnGWOl8v9-OZAjI-GPstHWvBFFbEFu0/edit#gid=2042573202) staan mogelijke specificaties voor acties (met aangepaste specificaties) en parameters.
+- daarnaast is er een [voorbeeld](https://docs.google.com/spreadsheets/d/1XiX2Dmm9-t9AMnGWOl8v9-OZAjI-GPstHWvBFFbEFu0/edit#gid=0) om de events vast te leggen die je voor je bedrijf meet.
+
+Neem gerust contact op als je deskundig advies nodig hebt!
+
+<p id="footnote-1">[1] Aan de URL van de pagina kun je zien waar dit event plaatsvond.</p>
+
+<p id="footnote-2">[2] Aangepaste parameter; button_title is een nuttige aangepaste dimensie, want web en app hebben allebei een groot aantal verschillende knoppen.</p>
+
+<p id="footnote-3">[3] Je kunt dit event ook gebruiken voor het bevestigen van een registratie per e-mail en dergelijke, waarmee het een universeel event wordt.</p>

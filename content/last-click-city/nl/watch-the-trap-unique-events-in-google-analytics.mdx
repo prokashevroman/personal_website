@@ -1,0 +1,34 @@
+---
+title: "Pas op voor de valkuil: unieke events in Google Analytics."
+slug: "watch-the-trap-unique-events-in-google-analytics"
+date: "2022-04-01"
+description: "Alle redenen waarom een sessie in Google Analytics opnieuw begint."
+originalUrl: "https://lastclick.city/watch-the-trap-unique-events-in-google-analytics.html"
+thumbnail: "/images/last-click-city/For_index_page_37.png"
+excerptLead: "Events in Google Analytics, zowel in Universal Analytics (dat volgend jaar verdwijnt, vanaf 1 juli 2023) als in Google Analytics 4"
+excerpt: "(de opvolger), zijn onmisbaar om allerlei activiteit op webpagina's en in apps te meten."
+---
+
+<strong>Events in Google Analytics, zowel in Universal Analytics (dat volgend jaar verdwijnt, vanaf 1 juli 2023) als in Google Analytics 4 </strong>(de opvolger), zijn onmisbaar om allerlei activiteit op webpagina's en in apps te meten. Denk aan scrollmeting en allerlei serverevents, klikken op externe en interne links of op knoppen, het afspelen van video of audio, maar ook formulierinzendingen, bestandsdownloads en nog veel meer.
+
+Het is cruciaal om het verschil te begrijpen tussen totale events en unieke events. Allebei worden ze vaak gebruikt om effectiviteit te meten. In de kern loopt de teller van totale events op elke keer dat een event plaatsvindt. Als 50 gebruikers 100 keer op de knop "Download het gratis e-book" klikken, is het aantal totale events 100. Unieke events daarentegen worden geregistreerd de eerste keer dat een gebruiker ze uitvoert. Een uniek event telt als het eerste event binnen een sessie met een bepaalde combinatie van eventcategorie, eventactie en eventlabel. Belangrijk om te weten: standaard maakt het niet uit op welke pagina het unieke event plaatsvindt, en telt alleen het event mee dat op de eerste pagina gebeurde.
+
+Laten we kijken waarom dat zo belangrijk is.
+
+Stel je dit scenario voor: je hebt een event ingericht om op elke pagina het scrollen te meten, en dat telt elke keer dat iemand begint te scrollen. Elk event gebruikt dezelfde eventcategorie, -actie en -label. Je besluit de metriek unieke events te gebruiken om te zien hoeveel unieke gebruikers op elke pagina beginnen te scrollen.
+
+Stel nu dat we een rapport willen maken met het aantal unieke events en de pagina als primaire dimensie kiezen. Dat ziet er dan ongeveer zo uit:
+
+![Unieke events in Google Analytics en de paginadimensie](/images/last-click-city/Unique_events/unique_events_2.png)
+
+Het lijkt alsof we per pagina het aantal unieke events zien, maar in werkelijkheid hoeft dat helemaal niet zo te zijn en kunnen de cijfers onjuist zijn. En wel hierom:
+
+Zodra een gebruiker de site bezoekt en op de eerste pagina van de sessie begint te scrollen, registreert Google Analytics een stijging van zowel de totale als de unieke events. Maar gaat die gebruiker daarna naar een andere pagina en scrolt hij daar ook, dan stijgt alleen het aantal totale events; het aantal unieke events verandert niet.
+
+In zo'n situatie telt dus alleen het eerste event van de sessie als uniek (met andere woorden: het event op de eerste pagina van de sessie). Gebruikers kunnen nog veel meer pagina's bezoeken en daar overal scrollen, maar het aantal unieke events op elke pagina behalve de eerste blijft nul. Het rapport per pagina klopt daardoor voor geen meter.
+
+Om die rommel te voorkomen zou je een event uniek moeten maken per pagina waarop het plaatsvindt. Registreer bijvoorbeeld het eventlabel met een dynamische variabele, zoals in dit voorbeeld:
+
+![Unieke events in Google Tag Manager](/images/last-click-city/Unique_events/unique_events_1.png)
+
+Fijne dag, en wees voorzichtig met unieke events!

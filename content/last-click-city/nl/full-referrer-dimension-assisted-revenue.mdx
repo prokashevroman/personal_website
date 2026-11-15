@@ -1,0 +1,91 @@
+---
+title: "De dimensie volledige verwijzende URL: geassisteerde omzet meten."
+slug: "full-referrer-dimension-assisted-revenue"
+date: "2019-06-03"
+description: "De dimensie volledige verwijzende URL: geassisteerde omzet meten."
+originalUrl: "https://lastclick.city/full-referrer-dimension-assisted-revenue.html"
+thumbnail: "/images/last-click-city/For_index_page_6.png"
+excerptLead: "Stel je voor dat iemand"
+excerpt: "een paar artikelen heeft geplaatst die naar jouw site leiden, en dat je de data over die verkeersbron terugvindt onder /referral (omdat de geplaatste links gelukkig https zijn)."
+---
+
+<strong>Stel je voor dat iemand </strong>een paar artikelen heeft geplaatst die naar jouw site leiden, en dat je de data over die verkeersbron terugvindt onder /referral (omdat de geplaatste links gelukkig https zijn). Je denkt na over een intensievere samenwerking met de eigenaren van die site, maar je wilt eerst weten hoeveel omzet die artikelen hebben opgeleverd, om te zien welke beter presteerden dan andere. Het enige probleem: Google geeft de data over geassisteerde omzet niet met de volledige verwijzende URL erbij. ![Conversies met assistentie. Dimensie volledige verwijzende URL](/images/last-click-city/Full_referrer/No_fullreferrer.png)
+
+Zoals je op deze schermafbeelding ziet, is de dimensie "volledige verwijzende URL" niet beschikbaar in het rapport Conversies met assistentie. Staan er meerdere artikelen op dezelfde site, dan kun je de omzet dus niet over die stukken verdelen en niet bepalen of een bepaald artikel werkt of niet. Gelukkig komt BigQuery te hulp. Bekijk de query hieronder.
+
+```sql
+SELECT
+    revenue,
+    hits.transaction.transactionId,
+    trafficSource.referralPath,
+    MIN(lookback_window) as lookback_window
+FROM (SELECT
+    visitor_ID_pageviews,
+    visitor_ID_purchases,
+    revenue,
+    trafficSource.referralPath,
+    hits.transaction.transactionId,
+    hit.timestamp_transaction,
+    DATEDIFF(hit.timestamp_transaction,hit.timestamp) as lookback_window
+FROM (SELECT
+    fullVisitorId as visitor_ID_pageviews, visitID, visitNumber, trafficSource.referralPath,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime),"%Y-%m-%d %H:%M:%S") as hit.visitStartTime,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime + hits.time/1000),"%Y-%m-%d %H:%M:%S") as hit.timestamp
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2019-01-01'), TIMESTAMP('2019-06-01'))
+WHERE
+    trafficSource.medium CONTAINS "referral" AND hits.hitNumber = 1 AND trafficSource.source CONTAINS "website_hostname"
+GROUP BY
+    visitor_ID_pageviews,
+    visitNumber, visitID,
+    trafficSource.referralPath,
+    hit.timestamp,
+    hit.visitStartTime)
+AS table_with_visits
+INNER JOIN
+(SELECT
+    fullVisitorId as visitor_ID_purchases,
+    totals.totalTransactionRevenue/1000000 AS revenue,
+    hits.transaction.transactionId,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime),"%Y-%m-%d %H:%M:%S") as hit.visitStartTime,
+    STRFTIME_UTC_USEC(SEC_TO_TIMESTAMP(visitStartTime + hits.time/1000),"%Y-%m-%d %H:%M:%S") as hit.timestamp_transaction
+FROM
+    TABLE_DATE_RANGE([pro-tracker-id.ga_sessions_], TIMESTAMP('2019-01-01'), TIMESTAMP('2019-06-01'))
+WHERE
+    totals.transactions > 0
+GROUP BY
+    visitor_ID_purchases,
+    revenue,
+    hits.transaction.transactionId,
+    hit.timestamp_transaction,
+    hit.visitStartTime)
+AS table_with_transactions
+ON
+    table_with_visits.visitor_ID_pageviews = table_with_transactions.visitor_ID_purchases
+WHERE
+    hits.transaction.transactionId != 'null' AND hit.timestamp_transaction > hit.timestamp
+ORDER BY
+    revenue)
+WHERE
+    lookback_window < 91
+GROUP BY
+    visitor_ID_pageviews,
+    visitor_ID_purchases,
+    revenue,
+    hits.transaction.transactionId,
+    trafficSource.referralPath
+```
+
+De structuur van de query lijkt op die uit [dit artikel](/nl/last-click-city/assisted-conversions-report-bigquery). Er zijn wel een paar verschillen. Die lopen we stap voor stap langs.
+
+1\) Eerst selecteren we de gebruikers die via een bepaalde verwijzende bron op onze site kwamen. Die data vormen een tabel met de naam "table_with_visits" en bevatten iedereen die in de artikelen op de links naar onze site klikte. In diezelfde query selecteren we het veld trafficSource.referralPath, het equivalent van de dimensie volledige verwijzende URL in Google Analytics.
+
+2\) Vervolgens koppelen we die data aan de tweede tabel ("table_with_transactions"), met alle transacties uit de gekozen periode. We gebruiken fullVisitorId als sleutel om beide tabellen te matchen. Belangrijk: we selecteren alleen de transacties die ná het bezoek via de verwijzende link plaatsvonden.
+
+3\) In de volgende stap berekenen we de terugkijkperiode. Daarvoor gebruiken we nog een SELECT-statement en de SQL-functie DATEDIF (`DATEDIFF(hit.timestamp_transaction,hit.timestamp) as lookback_window`).
+
+4\) Als allerlaatste stap selecteren we de omzet, het transactie-ID, het verwijzende pad en de minimale terugkijkperiode. Het resultaat ziet er ongeveer zo uit:
+
+![De dimensie volledige verwijzende URL in GA](/images/last-click-city/Full_referrer/result_full_referrer.png)
+
+Meer heb je niet nodig om de omzet per volledige verwijzende URL te krijgen. Je kunt de terugkijkperiode desgewenst aanpassen en de omzet over een specifieke periode ophalen (ook langer dan 90 dagen, nog zo'n sterk punt van BigQuery). Bedankt voor je aandacht, ik hoop dat je er wat aan hebt.

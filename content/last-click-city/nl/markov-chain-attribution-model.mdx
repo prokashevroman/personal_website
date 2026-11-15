@@ -1,0 +1,276 @@
+---
+title: "Het markovketen-attributiemodel."
+slug: "markov-chain-attribution-model"
+date: "2020-04-10"
+description: "Het markovketen-attributiemodel. Uitgebreide handleiding om het attributiemodel met markovketens in Python te bouwen."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/markov-chain-attribution-model.html"
+thumbnail: "/images/last-click-city/For_index_page_20.png"
+excerptLead: "Nauwkeurige attributie is cruciaal voor marketing en voor het bedrijf."
+excerpt: "Vandaag bouwen we het markovketen-attributiemodel in Python, om te beoordelen hoeveel de prestaties van elk kanaal bijdragen aan de marketingactiviteiten als geheel."
+---
+
+<strong>Nauwkeurige attributie is cruciaal voor marketing en voor het bedrijf.</strong> Vandaag bouwen we het markovketen-attributiemodel in Python, om te beoordelen hoeveel de prestaties van elk kanaal bijdragen aan de marketingactiviteiten als geheel.
+
+Een markovketen is een reeks willekeurige gebeurtenissen met een eindig of aftelbaar aantal uitkomsten, gekenmerkt door dit uitgangspunt: als het heden vaststaat, is de toekomst onafhankelijk van het verleden. Een voorbeeld van een markovproces: stel dat je volgende stap afhangt van een muntworp. Kop: je gaat vooruit. Munt: je gaat achteruit.
+
+1\. Je werpt een munt, je gooit kop, je zet een stap vooruit.
+
+2\. Je volgende stap hangt af van de huidige worp. De toekomstige stap is dus onafhankelijk van het verleden (stap 1).
+
+Terminologie:
+
+- <strong>Attributiemodel</strong> – een regel of set regels die bepaalt hoe de waarde wordt verdeeld over de kanalen op weg naar een conversie.
+
+- <strong>Kanaal</strong> – de toestand van een markovketen op één moment in de tijd; bij marketingkanalen komt dat neer op de komst via een e-mail, een betaalde advertentie of het bekijken van een blogpagina.
+
+- <strong>Doelactie</strong> – afhankelijk van de opdracht kan dat een conversie naar een registratie zijn, een activiteit of een eerste betaling.
+
+- <strong>Gebeurtenissenlijst</strong> – een tabel waarin alle kanalen van de gebruiker op tijd zijn gesorteerd, samen met de doelactie.
+
+Hier staat de [volledige code](https://github.com/SergeyMatrosov/MarkovChain_Attribution_Model), waarin ook de tabel te vinden is met de waardeverdeling over drie kanalen (organic, blog, ppc) voor drie gebruikers (deze tabel wordt via GitHub gedeeld):
+
+Onze tabel ziet er zo uit:
+
+![tabel](/images/last-click-city/Markov_Chain_Attribution_Model/table.png)
+
+Laten we pandas importeren en deze tabel uit ons Excel-bestand halen, zodat we ermee aan de slag kunnen:
+
+```python
+import pandas as pd
+user_streaming = pd.read_excel("YOUR_PATH_TO\\WebsiteUserStreaming.xlsx", header=2)
+user_streaming
+```
+
+1\) Eerst moeten we controleren of er überhaupt conversies zijn. Zonder conversies valt er niets toe te wijzen.
+
+```python
+conversions = user_streaming['event'][user_streaming['event'] == 'CONVERSION'].count()
+if(conversions == 0):
+    print('Nothing to count, wait for at least 1 conversion')
+```
+
+2\) Vervolgens bouwen we voor elke gebruiker een keten van alle bezochte kanalen, geordend naar het moment waarop de gebruiker het betreffende kanaal bezocht (gebaseerd op de gebeurtenissenlijst). Voor gebruikers die niet converteerden voegen we een NULL-waarde toe. Ook voegen we voor elke gebruiker een kanaal "START" toe. Dat levert de volgende overgangsketens per gebruiker op:
+
+![overgangsketen](/images/last-click-city/Markov_Chain_Attribution_Model/transition_chain.png)
+
+```python
+chains = []
+for i, userid in enumerate(user_streaming['userid']):
+    if (i == 0):
+        user_path = user_streaming[user_streaming['userid'] == userid]
+        chain = 'START'
+        for path in user_path['source']:
+            chain += '-' + path
+        chain += '-' + user_path['event'].iloc[-1]
+        chains.append(chain)
+        prev_user = userid
+    else:
+        if(userid == prev_user):
+            continue;
+        else:
+            user_path = user_streaming[user_streaming['userid'] == userid]
+            chain = 'START'
+            for path in user_path['source']:
+                chain += '-' + path
+            chain += '-' + user_path['event'].iloc[-1]
+            chains.append(chain)
+            prev_user = userid
+```
+
+3\) Daarna zetten we de overgangsketens om in een overgangsmatrix. Die matrix geeft de kans weer om van het ene kanaal naar het andere te gaan, van het kanaal START naar het tweede kanaal en van het tweede kanaal naar NULL of CONVERSION. Het schema staat hieronder:
+
+```python
+chains_transitions = []
+for chain in chains:
+    transitions = chain.split('-')
+    for cur, nxt in zip (transitions, transitions[1:] ):
+        chains_transitions.append(cur+'-'+nxt)
+chains_transitions.sort()
+channels_from = []
+channels_to = []
+num_transitions = []
+total_from = []
+for i, chain in enumerate(chains_transitions):
+    num = chains_transitions.count(chain)
+    num_transitions.append(num)
+    channel_from = chain[:chain.index('-')]
+    channels_from.append(channel_from)
+    channel_to = chain[chain.index('-')+1:]
+    channels_to.append(channel_to)
+
+for channel in channels_from:
+    total_from.append(channels_from.count(channel))
+
+transition_matrix = pd.DataFrame(list(zip(channels_from, channels_to, num_transitions, total_from)),
+                                 columns =['channels_from', 'channels_to', 'num_transitions', 'total_from'])
+transition_matrix.drop_duplicates(subset=None, keep='first', inplace=True)
+transition_matrix['probability'] = round(transition_matrix['num_transitions']/transition_matrix['total_from'], 2)
+transition_matrix['from-to'] = transition_matrix['channels_from'] + '-' + transition_matrix['channels_to']
+```
+
+De ketens worden uiteengelegd in losse overgangen ("START -> organic", "blog -> ppc") en we tellen hoe vaak ze voorkomen (kolom num_transitions). Daarna tellen we het totaal aantal overgangen vanaf elk kanaal in channel_from (kolom total_channel). Uit die twee waarden volgt de kans om van het ene kanaal naar het andere te gaan (kolom probability).
+
+![kans op een overgang](/images/last-click-city/Markov_Chain_Attribution_Model/probability_of_a_transition.png)
+
+De eenvoudigste manier om de overgangsmatrix te tonen is met een graaf, oftewel een probabilistisch grafisch model. De knopen van de graaf zijn de kanalen en de takken zijn de overgangskansen. In ons voorbeeld ziet de graaf er zo uit:
+
+![overgangsgraaf](/images/last-click-city/Markov_Chain_Attribution_Model/transition_graph.png)
+
+4\) Zodra we de overgangsmatrix hebben, kunnen we de conversiekans in onze klantreis bepalen. Die kans is de som van alle mogelijke ketens die op een conversie zijn uitgelopen. De kans van een keten is het product van de overgangskansen uit de overgangsmatrix.
+
+Meestal zijn er veel mogelijke ketens. Als er bijvoorbeeld 2 kanalen zijn, A en B, en de overgangen a -> b en b -> a hebben NIET-NULL kansen, dan kunnen we de volgende ketens beschouwen:
+
+![ketenvarianten](/images/last-click-city/Markov_Chain_Attribution_Model/chain_variants.png)
+
+enzovoort.
+
+De kans is dus:
+
+Prob = Prob(C1) + Prob(C2) + Prob(C3) + Prob(C4) + Prob(C5) + Prob(C6) + ...
+
+Hoe langer de keten, hoe kleiner de kans, want de kans van een keten is een product van factoren >= 1 en de kans van het model (Prob_model) stabiliseert zich.
+
+In ons voorbeeld zien we op de graaf maar twee geslaagde ketens:
+
+- <strong>seq1:</strong> START ­> ppc ­> blog ­> organic ­> CONVERSION
+
+- <strong>seq2:</strong> START ­> blog ­> organic ­> CONVERSION
+
+```python
+def rec_seq(keyword, string, channel_list, end='-CONVERSION'):
+    successful_channels = transition_matrix['channels_from'].loc[transition_matrix['channels_to'].isin([keyword])]
+    for channel in successful_channels:
+        if(channel == 'START'):
+            for i in reversed(channel_list):
+                string += '-' + i
+            new_string = string + end
+            successful_chains.append(new_string)
+            string = 'START'
+        else:
+            channel_list.append(channel)
+            rec_seq(channel, string, channel_list)
+start = 'START'
+channel_list = []
+successful_chains = []
+success = 'CONVERSION'
+rec_seq(success, start, channel_list)
+```
+
+- Prob = Prob(seq1) + Prob(seq2)
+
+- Prob = 0.66 \* 0.5 \* 1 \* 0.5 + 0.33 \* 1 \* 0.5
+
+- Prob = 0.16 + 0.16 = 0.33
+
+```python
+model_probability = []
+for sequence in successful_chains:
+    seq_probability = []
+    for chain in transition_matrix['from-to']:
+        if(sequence.__contains__(chain)):
+            value = transition_matrix['probability'].loc[transition_matrix['from-to'].isin([chain])]
+            value = value.values.tolist()
+            value = value[0]
+            seq_probability.append(value)
+        else:
+            continue
+    print(seq_probability)
+    result = 1
+    for prob in seq_probability:
+         result = result * prob
+    model_probability.append(result)
+print(model_probability)
+result = 0
+for prob in model_probability:
+    result = result + prob
+model_probability = result
+```
+
+5\) Nu we de kans van het model kennen, moeten we de <strong>normalisatiecoëfficiënt van elk kanaal</strong> bepalen (het removal effect).
+
+Dat betekent uitzoeken met hoeveel procent de kans van het model daalt als we een kanaal weglaten. Daarvoor berekenen we de kans dat de keten (het pad van de gebruiker naar de conversie) onze gebruiker laat converteren zonder dat specifieke kanaal (dus met alle ketens waarin dat kanaal voorkomt eruit) en delen we die door de totale kans van het model. Je kunt het ook doen door de knoop van dat kanaal uit de graaf te verwijderen.
+
+In ons voorbeeld zijn de normalisatiecoëfficiënten van de kanalen:
+
+- RE_ppc = Prob(seq2) / Prob(model) = 0.16 / 0.33 = 0.5
+
+- RE_blog = 1
+
+- RE_organic = 1
+
+```python
+re_model_probability = []
+re_sources = {}
+sources = list(user_streaming['source'].drop_duplicates(inplace=False))
+for source in sources:
+    re_sources[source] = 0
+    involve = 0
+    for sequence in successful_chains:
+        if (sequence.__contains__(source)):
+            involve += 1
+            if(involve == len(successful_chains)):
+                re_sources[source] = 1
+            continue
+        else:
+            seq_probability = []
+            for chain in transition_matrix['from-to']:
+                if(sequence.__contains__(chain)):
+                    value = transition_matrix['probability'].loc[transition_matrix['from-to'].isin([chain])]
+                    value = value.values.tolist()
+                    value = value[0]
+                    seq_probability.append(value)
+                else:
+                    continue
+            result = 1
+            for prob in seq_probability:
+                 result = result * prob
+            re_model_probability.append(result)
+    if (re_sources[source] == 1):
+        continue
+    else:
+        result = 0
+        for prob in re_model_probability:
+            result = result + prob
+        re_model_probability = result
+        re_sources[source] = round(re_model_probability/model_probability, 2)
+re_sources
+```
+
+In dit geval is de normalisatiecoëfficiënt van organic en blog gelijk aan 1, want zonder die kanalen zou er geen enkele keten zijn die op een conversie kan uitlopen.
+
+6\) De laatste stap is het tellen van de conversies per kanaal. Daarvoor delen we de normalisatiecoëfficiënt van het kanaal door de som van alle normalisatiecoëfficiënten en vermenigvuldigen we dat met het totale aantal conversies. De verdeling ziet er dan zo uit:
+
+1\. Num_cnv(ppc) = 0.5 / (0.5 + 1 + 1) \* 1 = 0.2
+
+2\. Num_cnv(organic) = 1 / (0.5 + 1 + 1) \* 1 = 0.4
+
+3\. Num_cnv(blog) = 1 / (0.5 + 1 + 1) \* 1 = 0.4
+
+```python
+num_cnv = {}
+for source, coef_norm in re_sources.items():
+    coef_sum = 0
+    for values in re_sources.values():
+        coef_sum += values
+    num_cnv[source] = round(float(coef_norm/coef_sum*conversions), 2)
+num_cnv
+table_for_report = pd.DataFrame(num_cnv, index=[0])
+```
+
+<strong>Voordelen van het model</strong>
+
+Het is een veel eerlijker oordeel over de bijdrage van elk kanaal dan traditionele modellen geven; dat komt doordat de beoordeling zowel op geslaagde als op niet-geslaagde kanalen berust.
+
+<strong>Nadelen van het model</strong>
+
+Het model is niet additief; als we één kanaal omzetten in (of opsplitsen naar) twee kanalen, bijvoorbeeld blog -> <em>blog_article1</em> + <em>blog_article2</em>, dan blijkt de som van de conversies van blog als kanaal te verschillen van die van <em>blog_article1</em> + <em>blog_article2</em> samen.
+
+<strong>Aanvullende informatie</strong>
+
+<em>1. Eén probleem bij het toevoegen van nieuwe kanalen aan een attributiemodel.</em> Een attributiemodel is in feite een verdeelsleutel; door nieuwe kanalen toe te voegen worden de oude gegevens ongeldig en minder relevant. Dat geldt voor elk attributiemodel.
+
+<em>2. Problemen bij het onderscheiden van subkanalen.</em>Het eerste probleem is dat het model (zoals hierboven getoond) niet additief is, dus de som van de conversies per subkanaal komt niet overeen met die van het kanaal.
+
+Het tweede probleem is dat we kanalen in steeds meer subkanalen opdelen. Daarmee bereiken we dat de normalisatiecoëfficiënt van elk kanaal naar 0 kruipt, zodat alle subkanalen ongeveer evenveel conversies krijgen.

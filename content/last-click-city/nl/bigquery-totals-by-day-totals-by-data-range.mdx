@@ -1,0 +1,108 @@
+---
+title: "BigQuery: totalen per dag en totalen per periode in één tabel."
+slug: "bigquery-totals-by-day-totals-by-data-range"
+date: "2019-06-22"
+description: "BigQuery: totalen per dag en totalen per periode in één tabel."
+author: "Sergey Matrosov"
+authorUrl: "https://www.linkedin.com/in/sergey-matrosov/"
+originalUrl: "https://lastclick.city/bigquery-totals-by-day-totals-by-data-range.html"
+thumbnail: "/images/last-click-city/For_index_page_8.png"
+excerptLead: "Stel dat je wilt weten"
+excerpt: "hoeveel conversies er in een bepaalde periode binnenkomen in BigQuery: het totaal per dag én het totaal over alle dagen samen. Dat kan met twee query's die twee tabellen opleveren, of met één query die één tabel oplevert."
+---
+
+<strong>Stel dat je wilt weten </strong>hoeveel conversies er in een bepaalde periode binnenkomen in BigQuery: het totaal per dag én het totaal over alle dagen samen. Dat kan met twee query's die twee tabellen opleveren, of met één query die één tabel oplevert. De eerste oplossing is niet bepaald prettig in gebruik (je zit steeds van het ene tabblad naar het andere te klikken), maar hij is wel snel gemaakt. De tweede klinkt ook eenvoudig genoeg, al zit er een klein addertje onder het gras; het resultaat is wel één overzichtelijke tabel.
+
+Onze conversies zijn "Registrations", dus onze streamingtabel ziet er zo uit:
+
+| Date | Event |
+| --- | --- |
+| 2019-01-01 | Registration |
+| 2019-01-01 | Activation |
+| 2019-01-01 | Registration |
+| ... | ... |
+| 2019-01-02 | Registration |
+| ... | ... |
+
+Enzovoort.
+
+De data alleen per dag ophalen is inderdaad heel simpel:
+
+```sql
+SELECT
+  date,
+  COUNT(event) AS Conversions
+FROM
+  `your-project.your_dataset.table`
+WHERE
+  event = 'Registration'
+  AND date BETWEEN ‘2019-01-01’
+  AND ‘2019-01-05’
+GROUP BY
+  date
+```
+
+| Date | Conversions |
+| --- | --- |
+| 2019-01-01 | 10 |
+| 2019-01-02 | 5 |
+| 2019-01-03 | 6 |
+| 2019-01-04 | 1 |
+| 2019-01-05 | 2 |
+
+Voor het eindtotaal (10 + 5 + 6 + 1 + 2 = <strong>24</strong> in ons geval) denk je misschien dat één extra regel in de SELECT volstaat, maar zo werkt het niet. Met "Group By" tel je alleen de events per dag.
+
+Om je doel te bereiken heb je een "CROSS JOIN" nodig met deze query:
+
+```sql
+SELECT
+  COUNT(event) AS Total,
+FROM
+  `your-project.your_dataset.table`
+WHERE
+  event = 'Registration'
+  AND date BETWEEN ‘2019-01-01’
+  AND ‘2019-01-05’
+```
+
+De volledige query wordt dus:
+
+```sql
+SELECT
+  t1.date AS Date,
+  t1.Conversions AS Conversions,
+  t2.Total AS Grand_Total
+FROM (
+  SELECT
+  date,
+  COUNT(event) AS Conversions
+FROM
+  `your-project.your_dataset.table`
+WHERE
+  event = 'Registration'
+  AND date BETWEEN ‘2019-01-01’
+  AND ‘2019-01-05’) AS t1
+CROSS JOIN (
+SELECT
+  COUNT(event) AS Total,
+FROM
+  `your-project.your_dataset.table`
+WHERE
+  event = 'Registration'
+  AND date BETWEEN ‘2019-01-01’
+  AND ‘2019-01-05’) AS t2
+ORDER BY
+  Date ASC
+```
+
+En het resultaat is zoals verwacht:
+
+| Date | Conversions | <strong>Grand_Total</strong> |
+| --- | --- | --- |
+| 2019-01-01 | 10 | <strong>24</strong> |
+| 2019-01-02 | 5 | <strong>24</strong> |
+| 2019-01-03 | 6 | <strong>24</strong> |
+| 2019-01-04 | 1 | <strong>24</strong> |
+| 2019-01-05 | 2 | <strong>24</strong> |
+
+Het totaal komt inderdaad in elke rij terug. Maar het resultaat is wel duidelijker en handiger, zeker als je het alleen binnen de interface van BigQuery gebruikt.

@@ -1,0 +1,86 @@
+---
+title: "Een eventtrechter op gebruikersniveau uit Google Analytics in BigQuery."
+slug: "google-analytics-user-based-events-funnel-in-bigquery"
+date: "2020-04-24"
+description: "Een eventtrechter op gebruikersniveau uit Google Analytics in BigQuery"
+originalUrl: "https://lastclick.city/google-analytics-user-based-events-funnel-in-bigquery.html"
+thumbnail: "/images/last-click-city/For_index_page_21.png"
+excerptLead: "Er zijn een paar manieren om een eventtrechter te maken in Google Analytics."
+excerpt: "De eerste is het standaardrapport met de eventstroom, maar iedereen die dat heeft geprobeerd weet dat het alleen geschikt is voor oppervlakkige analyse van kleine sites. Werk je met flinke hoeveelheden data, dan ontkom je niet aan steekproeven en wordt het lastig om bepaalde events te analyseren."
+---
+
+<strong>Er zijn een paar manieren om een eventtrechter te maken in Google Analytics. </strong>De eerste is het standaardrapport met de eventstroom, maar iedereen die dat heeft geprobeerd weet dat het alleen geschikt is voor oppervlakkige analyse van kleine sites. Werk je met flinke hoeveelheden data, dan ontkom je niet aan steekproeven en wordt het lastig om bepaalde events te analyseren. Bovendien is de eventstroom sessiegebaseerd (net als de meeste GA-rapporten), dus een analyse op gebruikersniveau zit er niet in. En het belangrijkste: het rapport kan niet filteren op eventcategorie, -actie of -label, waardoor je het met de standaardset dimensies moet doen. ![Rapport met de eventstroom](/images/last-click-city/User_based_funnel/Events_flow.png)
+
+De tweede manier hangt samen met de gloednieuwe property Web + App. Die bevat indrukwekkende en veelbelovende rapporten, zoals [trechteranalyse](https://support.google.com/analytics/answer/9327974?hl=en) en [padanalyse](https://support.google.com/analytics/answer/9317498?hl=en). Helaas kun je ook in die rapporten op dit moment (april 2020) niet filteren op de klassieke eventparameters van GA. Dat betekent dat je bij het werken ermee aangepaste parameters aan je events moet toevoegen, wat veel tijd en moeite kan kosten voordat de data binnen zijn.
+
+![Trechteranalyse](/images/last-click-city/User_based_funnel/funnel_analysis.png)
+
+Een andere manier om een trechter te maken is geen rapport maar … een segment. Sequentiesegmenten laten het aantal gebruikers per stap zien naarmate je ze opbouwt. Het voordeel is dat je kunt filteren op eventcategorie, -actie of -label. De nadelen: segmenten op gebruikersniveau tonen alleen de data van de eerste drie maanden van de gekozen periode, en je kunt de data niet in een apart rapport weergeven. Wil je het bijwerken, dan moet je de sequentie telkens opnieuw opbouwen.
+
+![Sequentiesegment](/images/last-click-city/User_based_funnel/sequence_segment.png)
+
+Er is ook één rapport dat precies doet wat we nodig hebben: de trechter in de sectie met aangepaste rapporten. Je kiest alle benodigde events en bouwt moeiteloos een trechter op gebruikersniveau. Het rapport werkt en visualiseert de data. Het enige probleem is dat [het alleen in de 360-versie beschikbaar is](https://support.google.com/analytics/answer/6180923?hl=en).
+
+![Rapport met een aangepaste trechter](/images/last-click-city/User_based_funnel/custom_funnel.png)
+
+Maar ook zonder 360 kun je de trechter nabouwen met BigQuery. Bekijk de query hieronder; daarna lopen we hem stap voor stap langs, te beginnen bij de diepst geneste subquery. We halen de data op met Standard SQL.
+
+```sql
+SELECT
+  COUNT(DISTINCT funnel_1) AS f1_users,
+  COUNT(DISTINCT funnel_2) AS f2_users
+FROM (
+  SELECT
+  IF
+    (event_category_and_action = "event_category_event_label_1",
+      fullVisitorId,
+      NULL) AS funnel_1,
+  IF
+    (event_category_and_action = "event_category_event_label_1"
+      AND next_event = "event_category_event_label_2",
+      fullVisitorId,
+      NULL) AS funnel_2
+  FROM (
+    SELECT
+      event_category_and_action,
+      fullVisitorId,
+      hit_timestamp,
+      LEAD(event_category_and_action, 1) OVER (PARTITION BY fullVisitorId ORDER BY hit_timestamp) AS next_event
+    FROM (
+      SELECT
+        CONCAT(CAST(hits.eventInfo.eventCategory AS string), "_", CAST(hits.eventInfo.eventAction AS string)) AS event_category_and_action,
+        fullVisitorId,
+        FORMAT_TIMESTAMP("%Y-%m-%d %H:%M:%S", TIMESTAMP_SECONDS(SAFE_CAST(visitStartTime+hits.time/1000 AS INT64)), "America/Los_Angeles") AS hit_timestamp,
+      FROM
+        `pro-tracker-id.ga_sessions_20*`,
+        UNNEST(hits) AS hits
+      WHERE
+        (_TABLE_SUFFIX BETWEEN '200101'AND '200415'
+          AND REGEXP_CONTAINS (hits.eventInfo.eventCategory, r'^event_category')
+          AND REGEXP_CONTAINS (hits.eventInfo.eventAction, r'^event_label_1|event_label_2'))
+      GROUP BY
+        fullVisitorId,
+        event_category_and_action,
+        hit_timestamp
+      ORDER BY
+        2,
+        3)))
+```
+
+In de eerste subquery selecteren we vier velden: eventcategorie, eventactie, fullVisitorId en de timestamp van de hit. Let op: ik heb categorie en actie van het event voor mijn eigen gemak in één kolom samengevoegd. Je kunt die stap overslaan, maar ik vind het handig om met één unieke eventnaam te werken.
+
+In de volgende subquery gebruiken we de functie LEAD, waarmee we het veld next_event krijgen: de events die op elk record volgen. LEAD neemt twee argumenten: `LEAD (value_expression[, offset [, default_expression]])`. Value_expression bepaalt welke kolomwaarde wordt teruggegeven. Offset is een positief geheel getal dat aangeeft hoeveel rijen vooruit vanaf de huidige rij de data worden opgehaald. De standaardwaarde is "1", dus ik had dat argument kunnen weglaten, maar ik liet het staan omdat het dan makkelijker te laten zien is hoe je zo nodig het derde event ophaalt:
+
+```sql
+LEAD (event_category_and_action, 2) OVER (PARTITION BY fullVisitorId ORDER BY hit_timestamp) AS third_event
+```
+
+Het veld fullVisitorId dient om de data op te delen.
+
+De derde query bevat twee IF-statements die het aantal events filteren dat als respectievelijk de eerste en de tweede stap van de trechter geldt.
+
+In de vierde (en laatste) query berekenen we met de functie COUNT het aantal unieke gebruikers.
+
+![Resultaat van de query](/images/last-click-city/User_based_funnel/result.png)
+
+Heb je vragen, stel ze gerust in de reacties hieronder.

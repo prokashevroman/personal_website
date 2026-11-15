@@ -1,0 +1,82 @@
+---
+title: "Alle redenen waarom een sessie in Google Analytics opnieuw begint."
+slug: "every-single-reason-why-a-google-analytics-session-will-start-over"
+date: "2020-07-29"
+description: "Alle redenen waarom een sessie in Google Analytics opnieuw begint."
+originalUrl: "https://lastclick.city/every-single-reason-why-a-google-analytics-session-will-start-over.html"
+thumbnail: "/images/last-click-city/For_index_page_29.png"
+excerptLead: "De sessie is een cruciaal begrip in de datahiërarchie van Google Analytics. Sessies begrijpen is onmisbaar voor webanalisten van elk niveau."
+excerpt: "In dit artikel som ik elk geval op waarin een nieuwe GA-sessie begint, inclusief een paar weinig bekende."
+---
+
+<strong>De sessie is een cruciaal begrip in de datahiërarchie van Google Analytics. Sessies begrijpen is onmisbaar voor webanalisten van elk niveau.</strong> In dit artikel som ik elk geval op waarin een nieuwe GA-sessie begint, inclusief een paar weinig bekende. Zo'n lijst in één keer compleet krijgen is lastig, dus reken op af en toe een update van dit artikel. Goed, we duiken erin.
+
+<strong>1) 30 minuten inactiviteit</strong>
+
+Een sessie in Google Analytics begint opnieuw na 30 minuten inactiviteit, waarbij inactiviteit betekent dat er in die periode geen interactiehits waren. Elke interactiehit zet die klok weer op nul. Dertig minuten is de standaardwaarde voor de sessie-time-out. Je kunt die aanpassen in de sectie Beheerder van je GA-account, via de property-instellingen en dan Trackinginfo. De maximale waarde is 4 uur.
+
+<strong>2) Middernacht</strong>
+
+Een sessie in Google Analytics wordt om middernacht gereset (volgens de tijdzone-instelling van land of regio in je weergave).
+
+![Tijdzone](/images/last-click-city/GA_sessions/Time_zone.png)
+
+<strong>3) Automatisch taggen van Google Ads</strong>
+
+Elke unieke klik op een Google-advertentie start een nieuwe sessie, omdat elke klik een unieke gclid-parameter bevat. Maar klikt een gebruiker meerdere keren op dezelfde advertentie, dan wordt dat als één sessie geregistreerd.
+
+<strong>4) Getagde campagnes (UTM's)</strong>
+
+Een wijziging in de waarde van een van deze campagneparameters in de URL start een nieuwe sessie: utm_source, utm_medium, utm_term, utm_content, utm_id, utm_campaign. Elke afzonderlijke getagde klik op je betaalde advertentie, je nieuwsbrief, een affiliate link en dergelijke maakt dus een nieuwe sessie aan. Let op: dat geldt net zo goed voor UTM's op interne links als op externe.
+
+<strong>5) Verkeer uit zoekmachines</strong>
+
+Google Analytics herkent de populairste zoekmachines automatisch en schrijft het verkeer aan ze toe (een volledige, actuele lijst van automatisch herkende zoekmachines vind je altijd [hier](https://support.google.com/analytics/answer/2795821?hl=en#searchEngine)). Elk nieuw bezoek vanaf een bekende zoekmachine start een nieuwe sessie. (Sterker nog, vanaf een onbekende gebeurt dat ook, omdat zulke zoekmachines als verwijzende verkeersbron worden aangemerkt.) Je kunt je organische bronnen instellen in diezelfde subsectie Trackinginfo van het beheerpaneel.
+
+![Organische zoekbronnen](/images/last-click-city/GA_sessions/Organic_search_sources.png)
+
+<strong>6) Verwijzingen</strong>
+
+Elke niet-getagde, niet-directe klik naar je site vanaf een andere website (behalve een zoekmachine) wordt als verwijzing geclassificeerd, en elke nieuwe verwijzing start de sessie opnieuw. Wil je niet dat een bepaalde verwijzing een nieuwe sessie start, overweeg dan een uitsluitingslijst voor verwijzingen; dat is vaak nuttig bij betaalproviders (zoals paypal.com en andere).
+
+<strong>7) Sociale netwerken</strong>
+
+Bezoeken vanaf sociale netwerken zijn een subtype verwijzend verkeer en starten dus ook nieuwe sessies. Google Analytics ziet de bron van sociale netwerken als verwijzing, maar deelt de populairste in als Social in de standaard kanaalgroepering.
+
+<strong>8) Het veld sessionControl instellen</strong>
+
+Er starten nieuwe sessies als de waarde van het veld [sessionControl](https://developers.google.com/analytics/devguides/collection/analyticsjs/field-reference#sessionControl) op "start" wordt gezet. Je kunt sessionControl bijwerken via de trackingcode van GA (`ga('send', 'pageview', {'sessionControl': 'start'});`) of in Google Tag Manager:
+
+![Sessie opnieuw starten bij een paginaweergave](/images/last-click-city/GA_sessions/Pageview_session_restart.png)
+
+sessionControl is handig om SPA's of dynamisch bijgewerkte pagina's te meten. Het werkt bij alle hittypen, maar let op: je kunt het niet combineren met non-interaction events. In het volgende voorbeeld werkt de instelling sessionControl dus niet:
+
+![Sessie opnieuw starten bij een event](/images/last-click-city/GA_sessions/Event_session_restart.png)
+
+<strong>9) Verlopen cookies</strong>
+
+Wist een gebruiker tijdens het bezoek aan je site zijn cookies (of worden ze om een of andere reden automatisch gewist), dan krijgt hij een gloednieuwe _ga en Client ID. Daarmee ontstaan een nieuwe sessie en een nieuwe gebruiker.
+
+<strong>10) Problemen met meten over domeinen heen</strong>
+
+Gebruik je dezelfde trackingcode of GTM-container voor meerdere domeinen maar heb je het [meten over domeinen heen](https://support.google.com/analytics/answer/1034342?hl=en) niet goed ingesteld, dan wordt er een nieuwe _ga-cookie aangemaakt zodra een gebruiker van domein A naar domein B gaat, wat een nieuwe sessie voor domein B start. Controleer daarom of je cross-domain tracking correct is ingericht.
+
+<strong>11) De spookverwijzing (rogue referral)</strong>
+
+Verander je je URL dynamisch zonder de pagina opnieuw te laden, bijvoorbeeld bij een single-page application of als je parameters uit de URL opschoont, dan kan de sessie breken. Dat komt door het zogeheten rogue-referralprobleem. Je loopt er vooral tegenaan bij getagde betaalde campagnes in combinatie met SPA's. Stel je dit scenario voor: iemand komt op je site via een link uit een Facebook-advertentie:
+
+<em>https://lastclick.city/?utm_source=facebook&utm_medium=cpc</em>
+
+Er start een sessie en er gaat een hit met deze parameters naar Google Analytics:
+
+- Document location URL ([dl](https://developers.google.com/analytics/devguides/collection/analyticsjs/field-reference#location)) = <em>https://lastclick.city/?utm_source=facebook&utm_medium=cpc</em>
+- Document Referrer ([dr](https://developers.google.com/analytics/devguides/collection/analyticsjs/field-reference#referrer)) = <em>https://www.facebook.com/</em>
+
+Worden de UTM-parameters dynamisch verwijderd en gaat de gebruiker naar een andere pagina, dan begint er een nieuwe sessie en worden deze parameters met de volgende paginaweergave-hit meegestuurd:
+
+- Document location URL = <em>https://lastclick.city/every-single-reason-why-a-google-analytics-session-will-start-over.html</em>
+- Document Referrer = <em>https://www.facebook.com/</em>
+
+Google Analytics behandelt die twee hits als twee sessies, omdat de tweede als verwijzing wordt gezien: GA kan de UTM's niet controleren, maar kijkt wel naar de referrer van het document, in dit voorbeeld facebook.com. Belangrijk: de verkeersbron kan worden overschreven met (direct) / (none) als er geen referrer is. Maar (direct) / (none) start geen nieuwe sessie, dus dan zie je een verkeersbron en een gebruiker zonder sessie:
+
+![Sessie zonder sessie](/images/last-click-city/GA_sessions/Session_without_session.png)

@@ -1,0 +1,45 @@
+---
+title: "Mythes over het bouncepercentage."
+slug: "myths-about-bounce-rate"
+date: "2020-06-30"
+description: "Mythes over het bouncepercentage."
+originalUrl: "https://lastclick.city/myths-about-bounce-rate.html"
+thumbnail: "/images/last-click-city/For_index_page_28.png"
+excerptLead: "Bepaal eerst helder wat de doelen van je site zijn voordat je de effectiviteit afmeet aan het bouncepercentage."
+excerpt: "Vraagt je doel om bezoeken aan meerdere pagina's of om events (met andere woorden: om meerdere verzoeken aan de GA-servers)? Zo niet, dan is een hoog bouncepercentage waarschijnlijk prima."
+---
+
+<strong>Mythe 1: het bouncepercentage laat zien welk deel van de gebruikers niets nuttigs vond.</strong>
+
+Om die eerste mythe aan te pakken, kijken we naar de definitie van het bouncepercentage uit het Helpcentrum van Google:
+
+> Een bounce is een sessie op je site met één enkele pagina. In Analytics wordt een bounce specifiek berekend als een sessie die maar één verzoek aan de Analytics-server activeert, bijvoorbeeld wanneer een gebruiker één pagina van je site opent en daarna vertrekt zonder tijdens die sessie nog andere verzoeken aan de Analytics-server te activeren.
+
+Het bouncepercentage zegt dus eigenlijk niets over de effectiviteit van de site. Het laat alleen zien hoeveel sessies maar één verzoek aan de servers van Google Analytics (GA) deden. Dat leidt op zijn beurt tot twee belangrijke inzichten:
+
+1\) Bepaal eerst helder wat de doelen van je site zijn voordat je de effectiviteit afmeet aan het bouncepercentage. Vraagt je doel om bezoeken aan meerdere pagina's of om events (met andere woorden: om meerdere verzoeken aan de GA-servers)? Zo niet, dan is een hoog bouncepercentage waarschijnlijk prima. Eén paginaweergave kan logisch zijn bij kleine blogs of contentpromotie, waar je wilt dat mensen iets lezen zonder dat je verwacht dat ze verder door de site klikken.
+
+2\) Hoort er bij het doel van je site interactie binnen één paginabezoek, controleer dan hoe je meting is ingericht. Als alle waardevolle gebruikersacties op dezelfde pagina plaatsvinden en als events (of andere soorten hits) worden gemeten, controleer dan of ze niet als [non-interaction hits](https://developers.google.com/analytics/devguides/collection/analyticsjs/field-reference#nonInteraction) worden verstuurd, want alleen interactiehits beïnvloeden het bouncepercentage. Anders tellen ze niet mee en zie je nog steeds een hoog bouncepercentage.
+
+![Bouncepercentage](/images/last-click-city/Bounce_rate/scheme.png)
+
+<strong>Mythe 2: een laag bouncepercentage is een teken van succes.</strong>
+
+Deze mythe hangt nauw samen met de eerste. Ook hier geldt: bepaal eerst de doelen van je site voordat je een laag bouncepercentage als succes beschouwt. Misschien is je doel juist om bezoekers snel antwoord te geven, bijvoorbeeld bij een helpcentrum waar ze hun probleem oplossen en weer vertrekken (het liefst zo snel mogelijk). In dat geval kan een laag bouncepercentage (waarbij gebruikers pagina's moeten doorbladeren) juist ongewenst zijn.
+
+<strong>Mythe 3: het bouncepercentage ligt vast in GA. </strong>
+
+Het bouncepercentage is niet voor iedereen hetzelfde. Zoals we hiervoor bespraken, is een bounce simpelweg een sessie met één interactiehit. Jij bepaalt dus welke hits je op je pagina's verstuurt en welke daarvan interactief zijn. Op deze blog verstuur ik bijvoorbeeld scroll-events wél als interactiehits, dus ik weet dat bounces in mijn geval niet alleen sessies van één pagina zijn, maar sessies waarin ook niet is gescrold.
+
+![Interactiehit](/images/last-click-city/Bounce_rate/interaction_hit.png)
+
+<strong>Mythe 4: in BigQuery bestaat het bouncepercentage niet.</strong>
+
+Het klopt dat het bouncepercentage geen onderdeel is van de standaard BigQuery-export. Maar je kunt het eenvoudig berekenen. Kijk maar naar de query hieronder, waarin we het bouncepercentage per aangepaste dimensie exporteren.
+
+```sql
+SELECT COUNT(totals.bounces)/COUNT(totals.visits) AS bounceRate
+FROM `pro-tracker-id.ga_sessions_`
+```
+
+Bedankt voor het lezen! Reacties zijn welkom!

@@ -1,0 +1,52 @@
+---
+title: "De aangepaste event-trigger in Google Tag Manager: twee manieren in één voorbeeld."
+slug: "custom-event-trigger-in-google-tag-manager"
+date: "2019-01-24"
+description: "De aangepaste event-trigger in Google Tag Manager: twee manieren in één voorbeeld."
+originalUrl: "https://lastclick.city/custom-event-trigger-in-google-tag-manager.html"
+thumbnail: "/images/last-click-city/For_index_page_3.png"
+excerptLead: "Vandaag gaat het over de aangepaste event-trigger,"
+excerpt: "aan de hand van een van onze cases waarin we met een aangepast event in Google Tag Manager maten hoe gebruikers omgingen met een eenvoudig promotiespelletje op een van onze landingspagina's."
+---
+
+<strong>Vandaag gaat het over de aangepaste event-trigger, </strong>aan de hand van een van onze cases waarin we met Google Tag Manager (en specifiek met een [aangepast event](https://support.google.com/tagmanager/answer/7679219?hl=en)) maten hoe gebruikers omgingen met een eenvoudig promotiespelletje op een van onze landingspagina's.
+
+Het begon toen we een pagina met een simpel toetsenbordspelletje publiceerden en bedachten dat het mooi zou zijn om in Google Analytics te meten wanneer een gebruiker 1) begint te spelen en 2) 150 punten verzamelt (waarna hij of zij korting krijgt!). Die informatie kon ons helpen te begrijpen hoe betrokken het publiek bij het spel was, en te beslissen of soortgelijke marketingacties in de toekomst zin hadden.
+
+De opdracht viel dus uiteen in twee delen; het eerste was meten wanneer een gebruiker begint te spelen.
+
+<strong>1. Een gebruiker begint te spelen:</strong>
+
+In het spel bestuur je het personage met maar twee toetsen: pijltje links en pijltje rechts. Met andere woorden: een druk op een van die toetsen geldt als het begin van een spel. Omdat het meten van specifieke toetsaanslagen niet standaard in Google Analytics en Google Tag Manager zit, moesten we beginnen met een eigen event listener voor het toetsenbord:
+
+![Aangepaste JavaScript-tag](/images/last-click-city/Custom_event/Custom_JS.png)
+
+Zoals je ziet is het een aangepaste HTML-tag met JavaScript-code, die een event naar de datalaag stuurt zodra pijltje links of pijltje rechts voor het eerst wordt ingedrukt en het personage de bijbehorende kant op beweegt.
+
+Misschien is het je opgevallen dat de keyCode van pijltje links 37 is (en 39 voor rechts). Moet je andere toetsaanslagen meten, dan vind je het bijbehorende nummer eenvoudig [hier](https://css-tricks.com/snippets/javascript/javascript-keycodes/).
+
+Daarna hoeven we alleen nog een Google Analytics-tag te maken die door dit aangepaste event wordt geactiveerd:
+
+![Tag voor het eerste event](/images/last-click-city/Custom_event/Tag_first_event.png)
+
+En klaar. Met dit stappenplan zet je razendsnel elke toetsaanslag om in een event in Google Analytics.
+
+Door naar de volgende stap.
+
+<strong>2) Een gebruiker verzamelt 150 punten:</strong>
+
+Zodra een gebruiker 150 punten heeft, verschijnt er een felicitatiebericht, maar de URL blijft hetzelfde:
+
+![Felicitatiebericht](/images/last-click-city/Custom_event/Congratulations_message.png)
+
+Er zijn meerdere manieren om zoiets in Google Analytics te meten. Een daarvan werkt met virtuele paginaweergaven, maar dat is niet de beste aanpak: het blaast onder meer het aantal paginaweergaven op en maakt sommige rapporten (zoals het Navigatieoverzicht) minder betrouwbaar. We besloten daarom om bij elke 150 punten vanaf de server een datalayer.push-event te genereren:
+
+```javascript
+dataLayer.push({event: ‘150Points’});
+```
+
+De tweede stap lijkt sterk op de eerste: we hoefden alleen een event-tag te maken die door dit aangepaste event wordt geactiveerd:
+
+![Tag voor het tweede event](/images/last-click-city/Custom_event/Tag_second_event.png)
+
+<em>Samengevat:</em> aangepaste events op twee verschillende manieren genereren binnen één project is misschien niet de handigste oplossing. Maar dit voorbeeld laat uitstekend zien dat je met een aangepaste event-trigger en een klein stukje code moeiteloos gebruikersinteracties kunt meten op basis van toetsenbord- of serverevents in plaats van muisklikken.

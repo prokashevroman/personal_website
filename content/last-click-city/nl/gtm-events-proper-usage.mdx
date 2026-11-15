@@ -1,0 +1,44 @@
+---
+title: "Events in Google Tag Manager: hoe je ze goed gebruikt"
+slug: "gtm-events-proper-usage"
+date: "2019-09-17"
+description: "Bij het instellen van triggers en tags in Google Tag Manager is het cruciaal om te weten wanneer ze afgaan, zodat alle metingen aan de juiste events hangen."
+originalUrl: "https://lastclick.city/gtm-events-proper-usage.html"
+thumbnail: "/images/last-click-city/For_index_page_12.png"
+excerptLead: "Bij het instellen van triggers en tags in Google Tag Manager"
+excerpt: "is het cruciaal om te weten wanneer ze afgaan, zodat alle metingen aan de juiste events hangen. Dit zijn de drie belangrijkste GTM-events waaraan je een trigger kunt koppelen:"
+---
+
+<strong>Bij het instellen van triggers en tags in Google Tag Manager </strong> is het cruciaal om te weten wanneer ze afgaan, zodat alle metingen aan de juiste events hangen. Dit zijn de drie belangrijkste GTM-events waaraan je een trigger kunt koppelen:
+
+1\) Page View (gtm.js)
+
+2\) DOM Ready (gtm.dom)
+
+3\) Window Loaded (gtm.load)
+
+![Events in Google Tag Manager](/images/last-click-city/GTM_events/GTM_events.png)
+
+De volgorde is precies deze: gtm.js -> gtm.dom -> gtm.load. We bekijken ze stuk voor stuk:
+
+<strong>Page View:</strong> dit is het vroegste event dat Google Tag Manager verstuurt. Het gaat af op het exacte moment dat de Google Tag Manager-container geladen is.
+
+<strong>Wanneer gebruiken:</strong> zoals het [helpartikel van GTM](https://support.google.com/tagmanager/answer/7679319?hl=en) zegt:
+
+> Gebruik deze optie als je alleen gegevens nodig hebt die uit paginavertoningen voortkomen.
+
+Houd er wel rekening mee dat "paginavertoning" hier alleen betekent dat de Tag Manager-container is geladen en basisinformatie over de pagina kan ophalen (inclusief de variabelen uit de datalaag die boven het containerfragment worden geïnitialiseerd).
+
+<strong>DOM Ready:</strong> dit event betekent dat de browser de volledige pagina heeft opgebouwd en dat alle benodigde informatie uit de DOM te halen is.
+
+De DOM is een objectgebaseerde weergave van het oorspronkelijke HTML-document, in de vorm van een zogeheten "knooppuntenboom". Een uitstekende beschrijving van de DOM vind je [hier](https://bitsofco.de/what-exactly-is-the-dom/):
+
+> Hij heet zo omdat je hem kunt zien als een boom met één ouderstam die zich vertakt in meerdere kindtakken, die elk bladeren kunnen hebben. In dit geval is de "stam" het root-element &lt;html>, zijn de "takken" de geneste elementen en zijn de "bladeren" de inhoud binnen die elementen.
+
+<strong>Wanneer gebruiken:</strong> tags op basis van het event gtm.dom gebruik je wanneer je belangrijke informatie nodig hebt die op de pagina gerenderd is. Als je bijvoorbeeld gegevens van de pagina moet afhalen, lukt dat pas wanneer ze beschikbaar zijn. Gebruik je een trigger die op gtm.js leunt, dan kan al die informatie onzichtbaar blijven voor GTM.
+
+<strong>Window Loaded:</strong> deze trigger gaat pas af als alle elementen van de pagina volledig geladen zijn. Window Loaded is het laatste event. Het object window staat voor het browservenster. Omdat alle globale JavaScript-objecten, -functies en -variabelen deel uitmaken van het window-object, betekent Window Loaded dat dat allemaal al geladen is.
+
+<strong>Wanneer gebruiken:</strong> zo'n trigger is handig als je specifieke tags wilt laten afgaan, maar pas als de pagina al geladen is. Denk aan software voor schermopnames of heatmaps. Ook handig als je aangepaste HTML-tags wilt gebruiken en niet wilt dat die het laden van de pagina ophouden.
+
+Veel plezier!

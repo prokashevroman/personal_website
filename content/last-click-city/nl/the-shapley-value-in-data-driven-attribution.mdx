@@ -1,0 +1,53 @@
+---
+title: "De Shapley-waarde in datagedreven attributie: hoe het werkt."
+slug: "the-shapley-value-in-data-driven-attribution"
+date: "2019-10-02"
+description: "De Shapley-waarde in datagedreven attributie: hoe het werkt."
+originalUrl: "https://lastclick.city/the-shapley-value-in-data-driven-attribution.html"
+thumbnail: "/images/last-click-city/For_index_page_13.png"
+excerptLead: "Om marketinginspanningen goed te beoordelen"
+excerpt: "is een deugdelijke attributie cruciaal. Leveranciers komen tegenwoordig met steeds uiteenlopender aanpakken om adverteerders beter te laten begrijpen hoe verschillende contactmomenten, kanalen en campagnes bijdragen aan het marketingresultaat als geheel."
+---
+
+<strong>Om marketinginspanningen goed te beoordelen is een deugdelijke attributie cruciaal. </strong>Leveranciers komen tegenwoordig met steeds uiteenlopender aanpakken om adverteerders beter te laten begrijpen hoe verschillende contactmomenten, kanalen en campagnes bijdragen aan het marketingresultaat als geheel. Een van die oplossingen is de [datagedreven attributie](https://support.google.com/google-ads/answer/6394265?hl=en) van Google.
+
+Een datagedreven attributiemodel berust op een oplossingsconcept uit de coöperatieve speltheorie: de Shapley-waarde. Om precies te begrijpen hoe dit model werkt, nemen we dit voorbeeld. Stel dat we het conversiepercentage kennen van drie marketingkanalen: organische zoekresultaten, betaalde zoekresultaten en display:
+
+organische zoekresultaten – 20%
+ betaalde zoekresultaten – 11%
+ display – 1%
+
+Stel ook dat we weten hoe de combinaties van die kanalen presteren. Iets vergelijkbaars vind je in het rapport Belangrijkste conversiepaden in Google Analytics, al krijg je daar maar een beperkt aantal conversies te zien (en geen conversiepercentage).
+
+Betaalde zoekresultaten + display = 13%
+ Organisch + betaalde zoekresultaten = 35%
+ Display + organisch = 23%
+ Display + organisch + betaalde zoekresultaten = 37%
+
+Om de Shapley-waarde te berekenen moeten we 1) alle mogelijke combinaties van kanaalinteracties (conversiepaden) maken; 2) de waarden van de bijdrage per kanaal optellen; en 3) elke som delen door zes (het aantal geanalyseerde conversiepaden). We lopen elke stap langs.
+
+Eerst zetten we alle mogelijke conversiepaden op een rij en berekenen we per kanaal de waarde van elke interactie. Hoe die waarde wordt berekend zie je in dit voorbeeld:
+
+![Berekening van de Shapley-waarde](/images/last-click-city/Shapley_value/Shapley_value_calculation_1.png)
+
+Met deze methode berekenen we de bijdrage van elk kanaal:
+
+![Berekening van de Shapley-waarde](/images/last-click-city/Shapley_value/Shapley_value_calculation_2.png)
+
+De volgende stap is de waarden per kanaal optellen en het resultaat door zes delen. Voor organische zoekresultaten is dat bijvoorbeeld (20+20+24+24+26+22)/6 = 22,66%.
+
+De Shapley-waarde per kanaal wordt dan:
+
+organische zoekresultaten = 22,66% (+13,33% ten opzichte van het last-clickmodel)
+ betaalde zoekresultaten = 12,5% (+25%)
+ displaycampagne = 1,83% (+83%)
+
+Een paar belangrijke kanttekeningen bij het datagedreven attributiemodel:
+
+1\) Sommige kanalen voegen geen waarde toe, en dat is volkomen normaal. Het voorbeeld hierboven bevat alleen data met een positief effect, om duidelijker te laten zien hoe het model werkt. In de praktijk helpt datagedreven attributie juist om kanalen of contactmomenten op te sporen die weinig of geen waarde opleveren.
+
+2\) Datagedreven attributie beantwoordt niet elke vraag. Betaalde zoekresultaten op de merknaam staan bijvoorbeeld hoogstwaarschijnlijk bovenaan in een DDM-beoordeling. Maar besef goed dat er veel factoren op merkgebonden zoekverkeer inwerken, en die zijn vaak lastig te achterhalen.
+
+3\) Het is belangrijk om de minimale conversiedrempel te halen en vast te houden, anders blijft het model niet werken. Datagedreven attributie is momenteel beschikbaar voor gebruikers van Google Analytics 360 en voor alle gebruikers van Google Ads. Beide platformen stellen een aantal eisen voordat je het model kunt starten. Voor Google Ads heb je bijvoorbeeld minstens 15.000 klikken op Google Zoeken nodig en een conversieactie met minstens 600 conversies binnen 30 dagen.
+
+Bedankt voor je aandacht!
