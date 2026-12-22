@@ -21,6 +21,13 @@ export const metadata: Metadata = {
   authors: [{ name: siteConfig.author.name, url: siteConfig.url }],
   creator: siteConfig.author.name,
   publisher: siteConfig.author.name,
+  // Renders <meta name="business-profile-verification"> in <head> (ChatGPT business profile).
+  // The token expires on 2026-12-23 13:31 if not verified, after which a new one is issued.
+  verification: {
+    other: {
+      "business-profile-verification": "ygPlOEuy_RxjrEf8UjFzwOz-xLXitHhMI6m7DD6s3OI",
+    },
+  },
   // NOTE: no `robots` here either. A root-level `index, follow` is both
   // redundant (indexable is the default) and harmful: the not-found page can't
   // export metadata to override it, so the 404 shipped Next's automatic
