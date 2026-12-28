@@ -53,7 +53,7 @@ slug: "${slug}"
 date: "${today()}"
 description: "TODO: write a one-sentence description for SEO + RSS."
 tags: []
-published: false
+published: true
 ---
 
 Write the opening paragraph here.
@@ -69,4 +69,4 @@ fs.writeFileSync(filepath, skeleton, "utf8");
 
 console.log(`Created ${path.relative(process.cwd(), filepath)}`);
 console.log(`Images go in: ${path.relative(process.cwd(), imagesDir)}/`);
-console.log("Flip `published: true` and commit when ready.");
+console.log("Committing this file publishes it. Set `published: false` only to hold it back.");

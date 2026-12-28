@@ -27,19 +27,20 @@ pnpm newsletter <slug>  # create a Buttondown draft from a published post
 
 1. `pnpm new:post "How marketing teams actually scale"` — creates
    `content/posts/how-marketing-teams-actually-scale.mdx` with
-   `published: false` plus an empty image folder at
+   `published: true` plus an empty image folder at
    `public/images/posts/how-marketing-teams-actually-scale/`.
 2. Edit the frontmatter (`description`, `tags`) and write the post body.
 3. Drop images into the post's folder and reference them with an absolute
    path: `![alt text](/images/posts/<slug>/file.png)`.
-4. When ready, flip `published: true` and commit. Pushing to `main`
-   triggers a Vercel deploy.
+4. When ready, commit. There is no separate publish step: pushing to `main`
+   triggers a Vercel deploy and the post is live. Uncommitted files are the
+   drafts.
 5. To email it to subscribers, run `pnpm newsletter <slug>` (see
    [Sending a post to the newsletter](#sending-a-post-to-the-newsletter)).
 
-While `published: false`, the post is visible in `pnpm dev` but hidden in
-the production build (it won't appear in `/`, `/blog`, `/sitemap.xml`,
-`/feed.xml`, or be statically generated).
+To hold a committed post back, set `published: false`. It is then visible in
+`pnpm dev` but hidden in the production build (it won't appear in `/`,
+`/blog`, `/sitemap.xml`, `/feed.xml`, or be statically generated).
 
 ## Sending a post to the newsletter
 
