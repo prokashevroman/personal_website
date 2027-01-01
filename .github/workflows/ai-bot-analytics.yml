@@ -1,0 +1,21 @@
+name: AI Bot Analytics
+
+on:
+  workflow_dispatch:
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Fetch Vercel bot traffic
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx --yes vercel@latest firewall traffic list \
+            --scope roman-p-projects \
+            --project personal-website \
+            --since 6h \
+            --dimension bot \
+            --limit 100 \
+            --json
