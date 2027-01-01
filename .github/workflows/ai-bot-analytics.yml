@@ -1,6 +1,6 @@
 name: AI Bot Analytics
 
-on:
+"on":
   workflow_dispatch:
   schedule:
     - cron: '20 */4 * * *'
@@ -27,12 +27,16 @@ jobs:
           .venv/bin/pip install --quiet "gspread>=6,<7"
 
           .venv/bin/python - <<'PY'
-          import os, json, subprocess, gspread
+          import json
+          import os
+          import subprocess
           from datetime import datetime, timedelta, timezone
+
+          import gspread
 
           client = gspread.service_account_from_dict(
               json.loads(os.environ["GOOGLE_CREDENTIALS"]),
-              scopes=["https://www.googleapis.com/auth/spreadsheets"]
+              scopes=["https://www.googleapis.com/auth/spreadsheets"],
           )
           spreadsheet = client.open_by_key(os.environ["SHEET_ID"])
 
@@ -54,14 +58,14 @@ jobs:
               "amzn-user": "User retrieval",
               "facebookexternalhit": "Link preview",
               "googlebot": "Traditional search",
-              "bingbot": "Traditional search"
+              "bingbot": "Traditional search",
           }
 
           now = datetime.now(timezone.utc)
           end = now - timedelta(minutes=20)
           end = end.replace(
               hour=(end.hour // 4) * 4,
-              minute=0, second=0, microsecond=0
+              minute=0, second=0, microsecond=0,
           )
 
           def iso(dt):
@@ -85,7 +89,7 @@ jobs:
                   "--until", iso(finish),
                   "--dimension", "bot",
                   "--limit", "100",
-                  "--json"
+                  "--json",
               ], text=True)
 
               data = json.loads(result)
@@ -99,13 +103,15 @@ jobs:
               )
 
               if actual_start != start or actual_end != finish:
-                  raise RuntimeError("Unexpected reporting window")
+                  raise RuntimeError(
+                      f"Unexpected reporting window: {period}"
+                  )
 
               lists = [
                   x for x in data["topLists"]
                   if x["dimension"] == "bot"
               ]
-              if not lists or "rows" not in lists[0]:
+              if not lists or not isinstance(lists[0].get("rows"), list):
                   raise RuntimeError("Bot statistics unavailable")
 
               bots = lists[0]["rows"]
@@ -118,7 +124,7 @@ jobs:
                       start.strftime("%Y-%m-%d"),
                       name,
                       categories.get(name, "Unclassified"),
-                      int(bot["total"])
+                      int(bot["total"]),
                   ])
 
               stats = data["stats"]
@@ -127,7 +133,7 @@ jobs:
                   sum(stats.values()),
                   sum(int(b["total"]) for b in bots),
                   len(bots),
-                  "Possibly truncated" if len(bots) >= 100 else "OK"
+                  "Possibly truncated" if len(bots) >= 100 else "OK",
               ])
 
           def save(title, header, new_rows):
@@ -138,24 +144,36 @@ jobs:
                       title=title, rows=1000, cols=len(header)
                   )
 
-              old = ws.get_all_values(
+              existing = ws.get_all_values(
                   value_render_option="UNFORMATTED_VALUE"
               )
 
-              if old and old[0] != header:
-                  raise RuntimeError("Unexpected spreadsheet headers")
+              # gspread may return an empty row ([[]]) for a blank tab.
+              # Discard blank rows before validating the actual header.
+              old = [
+                  row for row in existing
+                  if any(cell not in ("", None) for cell in row)
+              ]
 
+              if old and old[0] != header:
+                  raise RuntimeError(
+                      f"Unexpected spreadsheet headers in {title}: "
+                      f"{old[0]!r}; expected {header!r}"
+                  )
+
+              # Replace only the refreshed time windows; retain all history.
               kept = [
                   row for row in old[1:]
-                  if row and row[0] not in windows
+                  if row[0] not in windows
               ]
 
               rows = [header] + sorted(
                   kept + new_rows,
-                  key=lambda r: (r[0], str(r[3]))
+                  key=lambda r: (r[0], str(r[3])),
               )
 
-              while len(rows) < len(old):
+              # Blank obsolete tail rows if a recent window shrinks.
+              while len(rows) < len(existing):
                   rows.append([""] * len(header))
 
               if len(rows) > ws.row_count:
@@ -164,19 +182,19 @@ jobs:
               ws.update(
                   range_name="A1",
                   values=rows,
-                  raw=True
+                  raw=True,
               )
 
           save("Bot Traffic", [
               "Window Start UTC", "Window End UTC", "Date",
-              "Bot", "Purpose", "Requests"
+              "Bot", "Purpose", "Requests",
           ], bot_rows)
 
           save("Coverage", [
               "Window Start UTC", "Window End UTC",
               "Total Firewall Requests", "Verified Bot Requests",
-              "Bot Types", "Data Quality"
+              "Bot Types", "Data Quality",
           ], coverage_rows)
 
-          print(f"Saved {len(bot_rows)} bot records.")
+          print(f"Saved {len(bot_rows)} bot records across {len(windows)} windows.")
           PY
