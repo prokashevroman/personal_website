@@ -31,6 +31,9 @@ jobs:
           import os
           import subprocess
           from datetime import datetime, timedelta, timezone
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from collections import Counter
+          from urllib.parse import urlsplit
 
           import gspread
 
@@ -72,6 +75,8 @@ jobs:
               return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
           bot_rows, coverage_rows, windows = [], [], set()
+          page_jobs = []
+          complete_bot_lists = set()
 
           for offset in (4, 0):
               finish = end - timedelta(hours=offset)
@@ -116,15 +121,20 @@ jobs:
 
               bots = lists[0]["rows"]
               windows.add(iso(start))
+              if len(bots) < 100:
+                  complete_bot_lists.add(iso(start))
 
               for bot in bots:
                   name = bot["value"].lower()
+                  count = int(bot["total"])
+                  if count > 0:
+                      page_jobs.append((start, finish, bot["value"], count))
                   bot_rows.append([
                       iso(start), iso(finish),
                       start.strftime("%Y-%m-%d"),
                       name,
                       categories.get(name, "Unclassified"),
-                      int(bot["total"]),
+                      count,
                   ])
 
               stats = data["stats"]
@@ -136,7 +146,7 @@ jobs:
                   "Possibly truncated" if len(bots) >= 100 else "OK",
               ])
 
-          def save(title, header, new_rows):
+          def save(title, header, new_rows, replace_row=None):
               try:
                   ws = spreadsheet.worksheet(title)
               except gspread.WorksheetNotFound:
@@ -162,14 +172,13 @@ jobs:
                   )
 
               # Replace only the refreshed time windows; retain all history.
-              kept = [
-                  row for row in old[1:]
-                  if row[0] not in windows
-              ]
+              if replace_row is None:
+                  replace_row = lambda row: row[0] in windows
+              kept = [row for row in old[1:] if not replace_row(row)]
 
               rows = [header] + sorted(
                   kept + new_rows,
-                  key=lambda r: (r[0], str(r[3])),
+                  key=lambda r: (r[0], str(r[3]), str(r[5])),
               )
 
               # Blank obsolete tail rows if a recent window shrinks.
@@ -197,4 +206,237 @@ jobs:
           ], coverage_rows)
 
           print(f"Saved {len(bot_rows)} bot records across {len(windows)} windows.")
+
+          # Page-level data uses the same already-working Firewall traffic
+          # list JSON format, filtered to ONE verified bot and grouped by path.
+          def normalize_path(value):
+              if value is None or value == "" or value == "(not set)":
+                  return "(not set)"
+              value = str(value)
+              if value.startswith(("https://", "http://")):
+                  return urlsplit(value).path or "/"
+              return value.split("?", 1)[0].split("#", 1)[0] or "/"
+
+          def path_type(path):
+              lower = path.lower()
+              if path == "(not set)":
+                  return "Unknown"
+              if lower == "/robots.txt" or (
+                  "sitemap" in lower and lower.endswith((".xml", ".xml.gz"))
+              ):
+                  return "Robots / sitemap"
+              if lower.startswith(("/_next/", "/_vercel/", "/.well-known/")):
+                  return "System / framework"
+              if lower == "/api" or lower.startswith("/api/"):
+                  return "API"
+              if lower.endswith((
+                  ".js", ".css", ".map", ".png", ".jpg", ".jpeg", ".gif",
+                  ".webp", ".avif", ".svg", ".ico", ".woff", ".woff2",
+                  ".ttf", ".otf", ".eot", ".mp4", ".webm", ".mp3",
+              )):
+                  return "Asset"
+              if lower.startswith("/"):
+                  return "Page / content"
+              return "Other"
+
+          def collect_pages(job):
+              start, finish, source_name, bot_total = job
+              name = source_name.lower()
+              stamp = [iso(start), iso(finish), start.strftime("%Y-%m-%d"),
+                       name, categories.get(name, "Unclassified")]
+              try:
+                  result = subprocess.run([
+                      "npx", "--yes", "vercel@latest",
+                      "firewall", "traffic", "list",
+                      "--scope", os.environ["VERCEL_SCOPE"],
+                      "--project", os.environ["VERCEL_PROJECT"],
+                      "--since", iso(start),
+                      "--until", iso(finish),
+                      "--bot", source_name,
+                      "--dimension", "path",
+                      "--limit", "100",
+                      "--json",
+                  ], text=True, capture_output=True, check=True, timeout=80)
+
+                  data = json.loads(result.stdout)
+                  period = data["period"]
+                  actual_start = datetime.fromisoformat(
+                      period["start"].replace("Z", "+00:00")
+                  )
+                  actual_end = datetime.fromisoformat(
+                      period["end"].replace("Z", "+00:00")
+                  )
+                  if actual_start != start or actual_end != finish:
+                      raise RuntimeError("Unexpected reporting window")
+
+                  lists = [
+                      item for item in data["topLists"]
+                      if item["dimension"] == "path"
+                  ]
+                  if not lists or not isinstance(lists[0].get("rows"), list):
+                      raise RuntimeError("Path breakdown unavailable")
+
+                  paths = lists[0]["rows"]
+                  filtered_total = sum(data["stats"].values())
+                  counts = Counter()
+
+                  for path in paths:
+                      count = int(path["total"])
+                      if count < 0:
+                          raise RuntimeError("Negative path request count")
+                      counts[normalize_path(path.get("value"))] += count
+
+                  mapped = sum(counts.values())
+
+                  # If the filtered total differs, do not attach potentially
+                  # misfiltered or inconsistent page counts to this bot.
+                  if filtered_total != bot_total or mapped > filtered_total:
+                      quality = "Totals mismatch; refresh skipped"
+                      summary = stamp + [
+                          bot_total, filtered_total, mapped,
+                          max(0, filtered_total - mapped), len(paths), quality,
+                      ]
+                      return False, [], summary
+
+                  if mapped == filtered_total:
+                      quality = "OK"
+                  elif len(paths) >= 100:
+                      quality = "Truncated top 100 paths"
+                  else:
+                      quality = "Partial path coverage"
+
+                  rows = [
+                      stamp + [path, path_type(path), requests]
+                      for path, requests in counts.items()
+                      if requests > 0
+                  ]
+                  summary = stamp + [
+                      bot_total, filtered_total, mapped,
+                      filtered_total - mapped, len(paths), quality,
+                  ]
+                  return True, rows, summary
+              except (subprocess.SubprocessError, ValueError, KeyError,
+                      TypeError, RuntimeError) as exc:
+                  # A page query failure must never delete existing page data.
+                  # Avoid putting raw API payloads or credentials in the sheet.
+                  print(f"::warning::Page query failed for {name} "
+                        f"at {iso(start)}: {type(exc).__name__}")
+                  if isinstance(exc, subprocess.CalledProcessError):
+                      print((exc.stderr or "")[-500:])
+                  summary = stamp + [
+                      bot_total, "", "", "", "", "Query failed; refresh skipped",
+                  ]
+                  return False, [], summary
+
+          page_rows = []
+          page_coverage = []
+          successful_pairs = set()
+          active_pairs = {(iso(s), bot.lower()) for s, _, bot, _ in page_jobs}
+          failures = 0
+
+          # Limit concurrency so the free-tier project is not overwhelmed.
+          with ThreadPoolExecutor(max_workers=3) as pool:
+              futures = [pool.submit(collect_pages, job) for job in page_jobs]
+              for future in as_completed(futures):
+                  ok, rows, summary = future.result()
+                  page_coverage.append(summary)
+                  if ok:
+                      successful_pairs.add((summary[0], summary[3]))
+                      page_rows.extend(rows)
+                  else:
+                      failures += 1
+
+          def replace_page_row(row):
+              pair = (row[0], row[3])
+              if pair in successful_pairs:
+                  return True
+              # Remove stale rows only if an untruncated bot list no longer
+              # includes that bot. Keep previous data on individual failures.
+              return row[0] in complete_bot_lists and pair not in active_pairs
+
+          page_header = [
+              "Window Start UTC", "Window End UTC", "Date", "Bot", "Purpose",
+              "Path", "Path Type", "Requests",
+          ]
+
+          # Page data can grow much faster than bot-level data. Read and
+          # rewrite only the recent time-window tail instead of all history.
+          def save_page_table(title, header, new_rows, replace_row):
+              try:
+                  ws = spreadsheet.worksheet(title)
+              except gspread.WorksheetNotFound:
+                  ws = spreadsheet.add_worksheet(
+                      title=title, rows=1000, cols=len(header)
+                  )
+              first = ws.row_values(1)
+              if not any(cell not in ("", None) for cell in first):
+                  ws.update(range_name="A1", values=[header], raw=True)
+              elif first != header:
+                  raise RuntimeError(f"Unexpected headers in {title}: {first!r}")
+
+              col = ws.col_values(1)
+              earliest = min(windows) if windows else None
+              first_changed = next(
+                  (i for i, value in enumerate(col[1:], 2)
+                   if earliest is not None and value >= earliest),
+                  len(col) + 1,
+              )
+              first_changed = max(2, first_changed)
+              old_count = max(0, len(col) - first_changed + 1)
+              old_tail = []
+              if old_count:
+                  last_col = chr(ord("A") + len(header) - 1)
+                  old_tail = ws.get(
+                      f"A{first_changed}:{last_col}{len(col)}",
+                      value_render_option="UNFORMATTED_VALUE",
+                  )
+
+              kept = [
+                  list(row) for row in old_tail
+                  if row and row[0] and not replace_row(row)
+              ]
+              updated = sorted(
+                  kept + new_rows,
+                  key=lambda r: (r[0], str(r[3]), str(r[5])),
+              )
+              while len(updated) < old_count:
+                  updated.append([""] * len(header))
+              if not updated:
+                  return
+              last_row = first_changed + len(updated) - 1
+              if last_row > ws.row_count:
+                  ws.add_rows(last_row - ws.row_count)
+              ws.update(
+                  range_name=f"A{first_changed}",
+                  values=updated,
+                  raw=True,
+              )
+
+          save_page_table("Page Traffic", page_header, page_rows,
+                          replace_page_row)
+
+          refreshed_coverage_pairs = {(r[0], r[3]) for r in page_coverage}
+          def replace_coverage_row(row):
+              pair = (row[0], row[3])
+              return pair in refreshed_coverage_pairs or (
+                  row[0] in complete_bot_lists and pair not in active_pairs
+              )
+
+          save_page_table("Page Coverage", [
+              "Window Start UTC", "Window End UTC", "Date", "Bot", "Purpose",
+              "Bot Requests", "Filtered Requests", "Mapped Path Requests",
+              "Unmapped Requests", "Path Rows", "Data Quality",
+          ], page_coverage, replace_coverage_row)
+
+          print(f"Saved {len(page_rows)} page-by-bot records; "
+                f"{len(successful_pairs)} successful bot-window queries; "
+                f"{failures} failed or inconsistent queries.")
+          if failures:
+              print("::warning::Some page breakdowns are incomplete. "
+                    "See Page Coverage; previously collected data is retained.")
+          if page_jobs and not successful_pairs:
+              raise RuntimeError(
+                  "All page breakdowns failed. Bot totals are saved; "
+                  "review Page Coverage and the workflow log."
+              )
           PY
