@@ -1,4 +1,5 @@
 import { Commissioner, Fraunces } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { t, type Locale } from "@/lib/i18n";
@@ -42,6 +43,7 @@ export function RootShell({ locale, children }: { locale: Locale; children: Reac
           {children}
         </main>
         <Footer locale={locale} />
+        <Analytics />
       </body>
     </html>
   );
